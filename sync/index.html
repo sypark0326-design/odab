@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>오답노트 전달</title>
+<style>
+:root{color-scheme:light dark;--ink:light-dark(#1b1d22,#eceef3);--mut:light-dark(#5d6270,#a2a8b6);--pen:light-dark(#2350f0,#7b98ff);--red:light-dark(#e0303c,#ff6b72);--ok:light-dark(#11804a,#3fcf7f);--line:light-dark(#dfe2ea,#2b2f3a)}
+body{margin:0;font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;color:var(--ink);background:light-dark(#fff,#101216)}
+main{max-width:520px;margin:40px auto;padding:0 20px}h1{font-size:24px;margin:0 0 8px}
+.box{border:1px solid var(--line);border-radius:12px;padding:18px;margin-top:16px}
+.ok{color:var(--ok);font-weight:700}.err{color:var(--red);font-weight:700}.q{color:var(--mut);font-size:14px}
+input[type=text]{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit;box-sizing:border-box}
+button{font:inherit;padding:10px 16px;border-radius:8px;border:0;background:var(--pen);color:#fff;cursor:pointer;margin-top:10px}
+</style></head><body><main>
+<h1>오답노트 전달 창</h1>
+<p class="q">아빠 화면에서 보낸 문제를 아이 페이지에 넣는 창이에요. 끝나면 자동으로 닫혀요.</p>
+<div class="box" id="st">아빠 화면에서 문제를 기다리는 중…</div>
+<div class="box" id="tokbox" hidden><p>처음 한 번만 아빠 열쇠를 넣어 주세요. (채팅에서 받은 아빠 기록 화면 주소의 <b>k=</b> 뒤 글자)</p><input type="text" id="tok" autocomplete="off"><button id="tokok">저장</button></div>
+<div class="box"><p class="q">자동 전달이 안 되면, 아빠 화면에서 내려받은 파일을 여기에 올려 주세요.</p><input type="file" id="file" accept="application/json,.json"></div>
+</main>
+<script>
+const SB='https://kiutnxlmdjrqmlloorsi.supabase.co',SBK='sb_publishable_O8gjoNNrTwU0npABKHC3zw_Cs4wqYOT';
+const $=id=>document.getElementById(id);
+const rpc=async(fn,args)=>{const r=await fetch(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SBK,'Content-Type':'application/json'},body:JSON.stringify(args)});const t=await r.text();if(!r.ok)throw new Error(r.status+' '+t.slice(0,160));return t?JSON.parse(t):null};
+let TOK='';try{TOK=localStorage.getItem('odab-dad')||''}catch(e){}
+const q=new URLSearchParams(location.search).get('k');if(q){TOK=q;try{localStorage.setItem('odab-dad',q)}catch(e){}}
+const NAMES={yunseo:'윤서',yunbin:'윤빈'};
+const say=(h,c)=>{$('st').innerHTML=h;$('st').className='box'+(c?' '+c:'')};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let pendingMsg=null,busy=false,src=null,srcOrigin='*';
+const reply=m=>{try{src&&src.postMessage(m,srcOrigin)}catch(e){}};
+async function handle(m){
+  if(!TOK){pendingMsg=m;$('tokbox').hidden=false;say('아빠 열쇠가 필요해요.','err');return}
+  if(busy)return;busy=true;
+  try{const jobs=Array.isArray(m.jobs)?m.jobs:[m];let total=0,lines=[];
+    for(const j of jobs){if(!NAMES[j.kid])continue;const items=Array.isArray(j.items)?j.items:[];
+      for(let i=0;i<items.length;i+=3){say(`${NAMES[j.kid]}에게 보내는 중… ${Math.min(i+3,items.length)}/${items.length}`);
+        total+=await rpc('odab_put',{p_token:TOK,p_kid:j.kid,p_items:items.slice(i,i+3)})}
+      if(Array.isArray(j.active))await rpc('odab_active',{p_token:TOK,p_kid:j.kid,p_ids:j.active.map(String)});
+      lines.push(`${NAMES[j.kid]} ${items.length}문제`)}
+    say(`<span class="ok">✓ 보냈어요: ${esc(lines.join(', ')||'변경 없음')}</span><br><span class="q">아이 페이지를 새로 열면 바로 보여요.</span>`);
+    reply({type:'odab-done',ok:true,total});
+    if(src)setTimeout(()=>{try{window.close()}catch(e){}},1500)}
+  catch(e){const bad=/bad token/.test(e.message);if(bad){try{localStorage.removeItem('odab-dad')}catch(_){};TOK='';$('tokbox').hidden=false}
+    say('보내지 못했어요: '+esc(bad?'아빠 열쇠가 맞지 않아요.':e.message),'err');reply({type:'odab-done',ok:false,error:bad?'열쇠 오류':e.message})}
+  busy=false}
+window.addEventListener('message',e=>{const o=e.origin||'';if(!/^https:\/\/([a-z0-9-]+\.)*(claudeusercontent\.com|claude\.ai)$/.test(o))return;
+  const m=e.data;if(!m||m.type!=='odab-send')return;src=e.source;srcOrigin=o;reply({type:'odab-got'});handle(m)});
+$('tokok').onclick=()=>{const v=$('tok').value.trim();if(!v)return;TOK=v;try{localStorage.setItem('odab-dad',v)}catch(e){}$('tokbox').hidden=true;if(pendingMsg){const m=pendingMsg;pendingMsg=null;handle(m)}else say('저장했어요. 이제 아빠 화면에서 보내기를 눌러 주세요.','ok')};
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const m=JSON.parse(await f.text());m.type='odab-send';handle(m)}catch(err){say('파일을 읽지 못했어요.','err')}};
+if(window.opener){let n=0;const t=setInterval(()=>{if(src||n++>60){clearInterval(t);return}try{window.opener.postMessage({type:'odab-ready'},'*')}catch(e){}},500)}
+if(!TOK)$('tokbox').hidden=false;
+</script></body></html>

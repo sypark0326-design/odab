@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>아빠 기록 화면 · 오답노트</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101216);--ink:light-dark(#1b1d22,#eceef3);--mut:light-dark(#5d6270,#a2a8b6);--line:light-dark(#dfe2ea,#2b2f3a);--soft:light-dark(#f1f4fb,#1c212c);--pen:light-dark(#2350f0,#7b98ff);--red:light-dark(#e0303c,#ff6b72);--ok:light-dark(#11804a,#3fcf7f);--band:light-dark(#1b1d22,#0b0c10)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans KR",system-ui,sans-serif}
+.band{background:var(--band);color:#fff;padding:18px max(16px,4vw) 0}.wrap{max-width:900px;margin:0 auto}
+h1{margin:0;font-size:26px;font-weight:900}h1 em{font-style:normal;color:#ff6b72}
+.tabs{display:flex;gap:4px;margin-top:14px}.tabs button{background:none;border:0;color:#fff;opacity:.6;padding:10px 14px;font:inherit;font-weight:700;border-bottom:3px solid transparent;cursor:pointer}.tabs button.on{opacity:1;border-color:#ff6b72}
+main{padding:20px max(16px,4vw) 60px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:18px}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:12px 14px}.kpi b{display:block;font-size:26px;font-weight:900;line-height:1.2}.kpi span{color:var(--mut);font-size:13px}
+h2{font-size:18px;margin:26px 0 10px}.q{color:var(--mut);font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mut);font-weight:500;font-size:12px}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar{height:8px;border-radius:4px;background:var(--soft);overflow:hidden;min-width:60px}.bar i{display:block;height:100%;background:var(--ok)}
+.bar.lo i{background:var(--red)}
+.days{display:flex;align-items:flex-end;gap:4px;height:110px;border-bottom:1px solid var(--line);padding-top:6px}
+.days div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;height:100%}
+.days i{display:block;width:100%;max-width:26px;border-radius:3px 3px 0 0;background:var(--pen)}
+.days i.w{background:var(--red)}.dl{display:flex;gap:4px}.dl span{flex:1;text-align:center;font-size:11px;color:var(--mut)}
+.ok{color:var(--ok);font-weight:700}.bad{color:var(--red);font-weight:700}
+.panel{border:1px solid var(--line);border-radius:12px;padding:16px}
+.err{color:var(--red)}
+.snip{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+</style></head><body>
+<div class="band"><div class="wrap"><h1>우리집 <em>오답노트</em> · 기록</h1><nav class="tabs" id="tabs"></nav></div></div>
+<main><div class="wrap" id="app"><div class="panel">불러오는 중…</div></div></main>
+<script>
+const SB='https://kiutnxlmdjrqmlloorsi.supabase.co',SBK='sb_publishable_O8gjoNNrTwU0npABKHC3zw_Cs4wqYOT';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rpc=async(fn,args)=>{const r=await fetch(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SBK,'Content-Type':'application/json'},body:JSON.stringify(args),cache:'no-store'});const t=await r.text();if(!r.ok)throw new Error(t);return t?JSON.parse(t):null};
+let TOK=new URLSearchParams(location.search).get('k')||'';try{if(TOK)localStorage.setItem('odab-dad',TOK);else TOK=localStorage.getItem('odab-dad')||''}catch(e){}
+const KIDS=[['yunseo','윤서'],['yunbin','윤빈']];let CUR='yunseo',EV=[],IT=[];
+const ymd=d=>{const z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())};
+const md=t=>{const d=new Date(t);return (d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const pct=(a,b)=>b?Math.round(a*100/b):0;
+const barH=(a,b)=>`<div class="bar${pct(a,b)<60?' lo':''}"><i style="width:${pct(a,b)}%"></i></div>`;
+function view(){
+  $('tabs').innerHTML=KIDS.map(([k,n])=>`<button class="${k===CUR?'on':''}" data-k="${k}">${n}</button>`).join('');
+  const items=new Map(IT.filter(i=>i.kid===CUR).map(i=>[i.id,i]));
+  const att=EV.filter(e=>e.kid===CUR&&e.kind==='attempt').map(e=>({...e,t:Date.parse(e.created_at),iid:e.qid.split('#')[0],qi:+e.qid.split('#')[1]}));
+  if(!att.length){$('app').innerHTML=`<div class="panel"><h2 style="margin-top:0">아직 풀이 기록이 없어요</h2><p class="q">받은 문제 ${[...items.values()].filter(i=>i.active).length}세트 · 아이가 새 주소로 문제를 풀면 여기에 쌓여요.</p></div>`;return}
+  const ok=att.filter(e=>e.ok).length;const days=new Set(att.map(e=>ymd(new Date(e.t))));
+  const first=new Map();att.forEach(e=>{if(!first.has(e.qid))first.set(e.qid,e)});const fOk=[...first.values()].filter(e=>e.ok).length;
+  const hintAvg=(att.reduce((a,e)=>a+(e.hints||0),0)/att.length).toFixed(1);
+  // days chart
+  const now=new Date();const ds=[];for(let i=13;i>=0;i--){const d=new Date(now);d.setDate(d.getDate()-i);ds.push(ymd(d))}
+  const per=ds.map(d=>{const a=att.filter(e=>ymd(new Date(e.t))===d);return {d,n:a.length,w:a.filter(e=>!e.ok).length}});const mx=Math.max(1,...per.map(p=>p.n));
+  // group helper
+  const grp=keyf=>{const m=new Map();att.forEach(e=>{const k=keyf(e);if(!k)return;const g=m.get(k)||{k,n:0,ok:0,h:0,f:0,fo:0};g.n++;if(e.ok)g.ok++;g.h+=e.hints||0;if(first.get(e.qid)===e){g.f++;if(e.ok)g.fo++}m.set(k,g)});return [...m.values()]};
+  const byBook=grp(e=>e.book||e.subject||'기타').sort((a,b)=>b.n-a.n);
+  const byCon=grp(e=>{const it=items.get(e.iid);return (e.concept||(it&&it.data.concept)||'').split(/[.。]/)[0].slice(0,60)}).filter(g=>g.f>=1).sort((a,b)=>(a.fo/a.f)-(b.fo/b.f)||b.f-a.f);
+  const byLabel=grp(e=>e.qi===0?'원래 문제(다시 풀기)':'유사 문제').sort((a,b)=>a.k<b.k?1:-1);
+  // repeatedly wrong items
+  const wrongItems=[...grp(e=>e.iid)].map(g=>({...g,it:items.get(g.k)})).filter(g=>g.n-g.ok>=2).sort((a,b)=>(b.n-b.ok)-(a.n-a.ok)).slice(0,10);
+  const recent=att.slice(-30).reverse();
+  const probText=e=>{const it=items.get(e.iid);const q=it&&it.data.qs&&it.data.qs[e.qi];return q?q.problem:'(지운 문제)'};
+  $('app').innerHTML=`
+  <div class="kpis">
+   <div class="kpi"><b>${att.length}</b><span>푼 문제 수 (전체 시도)</span></div>
+   <div class="kpi"><b>${pct(ok,att.length)}%</b><span>정답률</span></div>
+   <div class="kpi"><b>${pct(fOk,first.size)}%</b><span>처음 풀 때 정답률</span></div>
+   <div class="kpi"><b>${hintAvg}</b><span>문제당 평균 힌트</span></div>
+   <div class="kpi"><b>${days.size}일</b><span>공부한 날 · 마지막 ${md(att[att.length-1].t)}</span></div>
+  </div>
+  <h2>최근 2주</h2><div class="days">${per.map(p=>`<div title="${p.d} ${p.n}문제 (틀림 ${p.w})"><i class="w" style="height:${p.w/mx*100}%"></i><i style="height:${(p.n-p.w)/mx*100}%"></i></div>`).join('')}</div>
+  <div class="dl">${per.map(p=>`<span>${+p.d.slice(8)}</span>`).join('')}</div><p class="q">파랑 = 맞음, 빨강 = 틀림</p>
+  <h2>약한 유형 (처음 풀 때 정답률 낮은 순)</h2>
+  <table><tr><th>개념·유형</th><th class="n">처음 정답</th><th style="width:22%"></th><th class="n">힌트/문제</th></tr>
+  ${byCon.slice(0,12).map(g=>`<tr><td>${esc(g.k)}</td><td class="n">${g.fo}/${g.f}</td><td>${barH(g.fo,g.f)}</td><td class="n">${(g.h/g.n).toFixed(1)}</td></tr>`).join('')}</table>
+  <h2>${CUR==='yunbin'?'교재별':'과목·교재별'}</h2>
+  <table><tr><th>교재·과목</th><th class="n">시도</th><th class="n">정답률</th><th style="width:22%"></th></tr>
+  ${byBook.map(g=>`<tr><td>${esc(g.k)}</td><td class="n">${g.n}</td><td class="n">${pct(g.ok,g.n)}%</td><td>${barH(g.ok,g.n)}</td></tr>`).join('')}</table>
+  <h2>원래 문제 vs 유사 문제</h2>
+  <table>${byLabel.map(g=>`<tr><td>${esc(g.k)}</td><td class="n">${g.ok}/${g.n}</td><td style="width:30%">${barH(g.ok,g.n)}</td></tr>`).join('')}</table>
+  <h2>여러 번 틀린 문제</h2>
+  ${wrongItems.length?`<table><tr><th>문제</th><th class="n">틀림</th><th class="n">시도</th></tr>${wrongItems.map(g=>`<tr><td><div class="snip">${esc(g.it&&g.it.data.qs?g.it.data.qs[0].problem:'(지운 문제)')}</div>${g.it&&g.it.data.book?`<span class="q">${esc(g.it.data.book)}</span>`:''}</td><td class="n bad">${g.n-g.ok}</td><td class="n">${g.n}</td></tr>`).join('')}</table>`:'<p class="q">두 번 이상 틀린 문제는 아직 없어요.</p>'}
+  <h2>최근 풀이 30개</h2>
+  <table><tr><th>때</th><th>문제</th><th>결과</th><th class="n">힌트</th></tr>
+  ${recent.map(e=>`<tr><td class="q" style="white-space:nowrap">${md(e.t)}</td><td><div class="snip">${esc(probText(e))}</div><span class="q">${esc(e.label||'')}${e.answer?' · 쓴 답: '+esc(e.answer):''}</span></td><td class="${e.ok?'ok':'bad'}">${e.ok?'맞음':'틀림'}</td><td class="n">${e.hints||0}</td></tr>`).join('')}</table>`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){CUR=b.dataset.k;view()}});
+(async()=>{if(!TOK){$('app').innerHTML='<div class="panel err">주소에 아빠 열쇠(k=)가 없어요. 채팅에서 받은 주소로 열어 주세요.</div>';return}
+  try{[EV,IT]=await Promise.all([rpc('odab_all',{p_token:TOK}),rpc('odab_dad_items',{p_token:TOK}).catch(()=>[])]);view()}
+  catch(e){$('app').innerHTML='<div class="panel err">기록을 불러오지 못했어요. 주소의 열쇠가 맞는지 확인해 주세요.</div>'}})();
+</script></body></html>
