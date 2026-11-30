@@ -132,6 +132,11 @@ summary{cursor:pointer;color:var(--pen);font-weight:700;min-height:36px;display:
 .zoom img{display:block;width:100%;max-width:1000px;margin:0 auto;background:#fff;border-radius:8px}
 .zoom button{position:fixed;top:8px;right:8px;min-height:44px;padding:0 16px;border-radius:10px;border:0;background:#fff;color:#111;font-weight:700}
 @media(max-width:480px){.item{grid-template-columns:64px minmax(0,1fr)}.item img{width:64px;height:64px}h1{font-size:26px}}
+.stabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 12px;padding-bottom:2px;border-bottom:1px solid var(--line)}
+.stab{background:none;border:0;border-bottom:3px solid transparent;padding:8px 12px;font-weight:700;color:var(--mut);white-space:nowrap}
+.stab.on{color:var(--ink);border-color:var(--red)}.stab b{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--red);color:#fff;font-size:12px;line-height:18px;text-align:center}
+.pager{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:6px 0 10px}
+.pnav{display:flex;align-items:center;justify-content:center;gap:12px;margin:12px 0;font-size:14px;color:var(--mut)}
 </style>
 </head>
 <body>
@@ -233,7 +238,10 @@ const sendToKid=async()=>{const sel=V.sendSel||new Set();const notes=NOTES.filte
   V.sending=false;render()};
 
 /* ---------- kid page data ---------- */
-const toItem=i=>{if(!i||!i.id)return null;const it={id:sStr(i.id),subject:sStr(i.subject),book:sStr(i.book),created:+i.created||0,hasFigure:!!i.hasFigure,img:typeof i.img==='string'&&/^data:image\/(jpeg|png|webp);base64,/.test(i.img)?i.img:'',concept:sStr(i.concept),mistake:sStr(i.mistake),qs:(Array.isArray(i.qs)?i.qs:[]).map(q=>({label:sStr(q.label),...cleanQ(q)})).filter(q=>q.problem)};return it.qs.length?it:null};
+const IMGQ=new Set();
+const needImg=it=>{if(!it||it.img||!it.hasImg||IMGQ.has(it.id)||!TOKEN)return;IMGQ.add(it.id);
+  rpc('odab_img',{p_token:TOKEN,p_id:it.id}).then(v=>{const u=typeof v==='string'?v:'';if(/^data:image\/(jpeg|png|webp);base64,/.test(u)){it.img=u;if(S&&S.iid===it.id&&!S.checked||V.rv===it.id)render()}}).catch(()=>{IMGQ.delete(it.id)})};
+const toItem=i=>{if(!i||!i.id)return null;const it={hasImg:!!i.hasImg||!!i.img,id:sStr(i.id),subject:sStr(i.subject),book:sStr(i.book),created:+i.created||0,hasFigure:!!i.hasFigure,img:typeof i.img==='string'&&/^data:image\/(jpeg|png|webp);base64,/.test(i.img)?i.img:'',concept:sStr(i.concept),mistake:sStr(i.mistake),qs:(Array.isArray(i.qs)?i.qs:[]).map(q=>({label:sStr(q.label),...cleanQ(q)})).filter(q=>q.problem)};return it.qs.length?it:null};
 const ev2k=evs=>{const prog={},hist={};(evs||[]).forEach(e=>{const k=e.qid,t=Date.parse(e.created_at)||0,d=ymd(new Date(t));
     if(e.kind==='attempt'){prog[k]={ok:!!e.ok,hints:e.hints||0,date:d};(hist[k]=hist[k]||[]).push({d,t,ok:!!e.ok,hints:e.hints||0,ans:e.answer})}
     else if(e.kind==='reset'){delete prog[k]}
@@ -247,10 +255,10 @@ const flush=async()=>{if(flushing||!TOKEN)return;flushing=true;try{while(K.q&&K.
 const logEv=(kind,iid,qi,extra)=>{const it=findItem(iid);const q=it&&it.qs[qi];K.q=K.q||[];
   K.q.push(Object.assign({qid:qid(iid,qi),kind,t:Date.now(),d:today,subject:it?it.subject:'',book:it?it.book:'',concept:it?it.concept:'',label:q?q.label:''},extra||{}));saveK();flush()};
 const loadData=async()=>{if(!TOKEN){dataState='notoken';render();return}
-  try{const rows=await rpc('odab_items',{p_token:TOKEN});const name=rows&&rows[0]?rows[0].name:'';
+  try{let rows;try{rows=await rpc('odab_items_lite',{p_token:TOKEN})}catch(e){if(!/404/.test(e.message))throw e;rows=await rpc('odab_items',{p_token:TOKEN})}const name=rows&&rows[0]?rows[0].name:'';
     const items=(rows||[]).map(r=>toItem(r.data)).filter(Boolean);
     DATA={name,items:items.sort((a,b)=>b.created-a.created)};dataState='ok';
-    try{K.lastData=DATA;saveK()}catch(e){}
+    try{K.lastData={name,items:DATA.items.map(it=>Object.assign({},it,{img:''}))};saveK()}catch(e){}
     if(name){document.title=name+' 오답노트';document.documentElement.dataset.name=name}}
   catch(e){if(K.lastData&&K.lastData.items){DATA=K.lastData;dataState='ok';SYNC='off'}else dataState='fail'}
   render();
@@ -375,22 +383,30 @@ const kidHome=()=>{
   if(dataState==='notoken')return `<div class="panel"><h2>주소가 올바르지 않아요</h2><p>아빠가 보내 준 오답노트 주소로 다시 열어 주세요.</p></div>`;
   const items=allItems();const rt=resultText();
   if(!items.length)return `<div class="panel"><h2>아직 받은 문제가 없어요</h2><p>아빠가 문제를 보내면 바로 여기에 나타나요. 이 주소를 홈 화면에 추가해 두세요.</p></div>`;
-  const todo=items.filter(it=>it.qs.some((q,qi)=>!P(it.id,qi))).length;
   if(V.kv==='review')return kidNav()+reviewHome();
-  const books=[...new Set(items.map(it=>it.book).filter(Boolean))];
+  const items2=subjItems();
+  const books=[...new Set(items2.map(it=>it.book).filter(Boolean))];
   if(V.book&&V.book!=='all'&&!books.includes(V.book))V.book='all';
-  const shown=books.length&&V.book&&V.book!=='all'?items.filter(it=>it.book===V.book):items;
-  const bookNav=books.length?`<div class="chips" style="margin-bottom:14px"><button class="chip${!V.book||V.book==='all'?' on':''}" data-book="all">전체 교재</button>${books.map(b=>{const n=items.filter(it=>it.book===b&&it.qs.some((q,qi)=>!P(it.id,qi))).length;return `<button class="chip${V.book===b?' on':''}" data-book="${esc(b)}">${esc(b)}${n?` · ${n}`:''}</button>`}).join('')}</div>`:'';
+  let shown=books.length&&V.book&&V.book!=='all'?items2.filter(it=>it.book===V.book):items2;
+  if(V.only==='todo')shown=shown.filter(it=>it.qs.some((q,qi)=>!P(it.id,qi)));
+  const PS=K.ps===20?20:10,pages=Math.max(1,Math.ceil(shown.length/PS));V.page=Math.min(Math.max(1,V.page||1),pages);
+  const pageList=shown.slice((V.page-1)*PS,V.page*PS);
+  const bookNav=books.length?`<div class="chips" style="margin-bottom:14px"><button class="chip${!V.book||V.book==='all'?' on':''}" data-book="all">전체 교재</button>${books.map(b=>{const n=items2.filter(it=>it.book===b&&it.qs.some((q,qi)=>!P(it.id,qi))).length;return `<button class="chip${V.book===b?' on':''}" data-book="${esc(b)}">${esc(b)}${n?` · ${n}`:''}</button>`}).join('')}</div>`:'';
   const card=it=>{const ps=it.qs.map((q,qi)=>P(it.id,qi));const done=ps.filter(Boolean).length;
     return `<div class="kitem"><div class="snip">${it.book?`<span class="tag pen">${esc(it.book)}</span>`:`<span class="tag pen">${esc(it.subject)}</span>`}${done===0?'<span class="tag red">새 문제</span>':''}<span class="q">${it.created?md(it.created)+' 받음':''}</span><br>${esc(it.qs[0]?it.qs[0].problem:'')}</div>
     <div><div class="dots">${ps.map(p=>`<i class="${p?(p.ok?'ok':'bad'):''}"></i>`).join('')}</div>
     <div class="row" style="margin-top:8px"><button class="btn sm pri" data-solve="${esc(it.id)}">${done===0?'풀기':done<it.qs.length?'이어 풀기':'다시 풀기'}</button>${hasHist(it)?`<button class="btn sm" data-review="${esc(it.id)}">기록 보기</button>`:''}</div></div></div>`};
-  const groups=books.length&&(!V.book||V.book==='all')?books.map(b=>({b,list:items.filter(it=>it.book===b)})).concat(items.some(it=>!it.book)?[{b:'기타',list:items.filter(it=>!it.book)}]:[]):[{b:'',list:shown}];
-  const todoN=shown.filter(it=>it.qs.some((q,qi)=>!P(it.id,qi))).length;
+  const groups=books.length&&(!V.book||V.book==='all')?books.map(b=>({b,list:pageList.filter(it=>it.book===b)})).concat(pageList.some(it=>!it.book)?[{b:'기타',list:pageList.filter(it=>!it.book)}]:[]).filter(g=>g.list.length):[{b:'',list:pageList}];
+  const pager=`<div class="pager"><div class="chips"><button class="chip${V.only!=='todo'?' on':''}" data-only="all">모두</button><button class="chip${V.only==='todo'?' on':''}" data-only="todo">안 푼 것만</button></div>
+    <div class="chips"><button class="chip${PS===10?' on':''}" data-ps="10">10개씩</button><button class="chip${PS===20?' on':''}" data-ps="20">20개씩</button></div></div>`;
+  const pnav=pages>1?`<div class="pnav"><button class="btn sm" data-pg="${V.page-1}" ${V.page<=1?'disabled':''}>‹ 이전</button><span>${V.page} / ${pages} 쪽 · ${shown.length}세트</span><button class="btn sm" data-pg="${V.page+1}" ${V.page>=pages?'disabled':''}>다음 ›</button></div>`:'';
+  const todoN=items2.filter(it=>it.qs.some((q,qi)=>!P(it.id,qi))).length;
   const pend=(K.q||[]).length;const stBar=SYNC==='off'||pend>1?`<p class="err" style="margin:0 0 12px">인터넷이 끊겨 기록 ${pend}개를 아직 못 보냈어요. 연결되면 자동으로 보내요.</p>`:`<p class="q" style="margin:-4px 0 12px">✓ 기록은 아빠 화면에도 저장돼요 · ${Object.keys(K.prog).length}문제 풀이 기록</p>`;
   return kidNav()+bookNav+stBar+`<div class="panel"><h2>${todoN?`풀 문제가 ${todoN}세트 있어요`:'모두 풀었어요!'}</h2><p class="q">한 세트는 원래 틀린 문제와 비슷한 유형 문제들이에요. 막히면 힌트를 한 단계씩 열어 보세요.</p></div>
   ${rt?`<div class="panel"><h2>오늘 푼 결과</h2><div class="sol ptext">${esc(rt)}</div><div class="acts"><button class="btn pri" id="copyres">결과 복사해서 아빠에게 보내기</button></div><textarea id="resbox" readonly hidden></textarea></div>`:''}
-  ${groups.map(g=>`${g.b?`<h3>${esc(g.b)} <span class="q">${g.list.length}세트</span></h3>`:''}<div class="list">${g.list.map(card).join('')}</div>`).join('')}`};
+  ${pager}${pnav}
+  ${groups.length?groups.map(g=>`${g.b?`<h3>${esc(g.b)} <span class="q">${g.list.length}세트</span></h3>`:''}<div class="list">${g.list.map(card).join('')}</div>`).join(''):'<div class="panel"><p class="q">여기에 보여 줄 문제가 없어요.</p></div>'}
+  ${pnav}`};
 
 const H_=(iid,qi)=>K.hist[qid(iid,qi)]||[];
 const hasHist=it=>it.qs.some((q,qi)=>H_(it.id,qi).length);
@@ -398,8 +414,12 @@ const wrongCount=it=>it.qs.reduce((a,q,qi)=>a+H_(it.id,qi).filter(h=>!h.ok).leng
 const hasWrongNow=it=>it.qs.some((q,qi)=>{const p=P(it.id,qi);return p&&!p.ok});
 const ox=h=>`<span class="tag ${h.ok?'ok':'red'}">${h.ok?'O':'X'}</span>`;
 const dd=d=>d?d.slice(5).replace('-','/'):'';
-const kidNav=()=>`<div class="chips" style="margin-bottom:14px"><button class="chip${V.kv==='todo'?' on':''}" data-kv="todo">풀 문제</button><button class="chip${V.kv==='review'?' on':''}" data-kv="review">복습 · 기록</button></div>`;
-const reviewHome=()=>{const items=allItems();
+const subjList=()=>[...new Set(allItems().map(it=>it.subject).filter(Boolean))];
+const subjItems=()=>{const ss=subjList();if(!V.subj||V.subj==='all'||!ss.includes(V.subj))return allItems();return allItems().filter(it=>it.subject===V.subj)};
+const subjNav=()=>{const ss=subjList();if(ss.length<2)return '';return `<div class="stabs">${['all'].concat(ss).map(x=>{const list=x==='all'?allItems():allItems().filter(it=>it.subject===x);const n=list.filter(it=>it.qs.some((q,qi)=>!P(it.id,qi))).length;
+  return `<button class="stab${(V.subj||'all')===x?' on':''}" data-subj="${esc(x)}">${x==='all'?'전체':esc(x)}${n?` <b>${n}</b>`:''}</button>`}).join('')}</div>`};
+const kidNav=()=>subjNav()+`<div class="chips" style="margin-bottom:14px"><button class="chip${V.kv==='todo'?' on':''}" data-kv="todo">풀 문제</button><button class="chip${V.kv==='review'?' on':''}" data-kv="review">복습 · 기록</button></div>`;
+const reviewHome=()=>{const items=subjItems();
   const freq=items.map(it=>({it,w:wrongCount(it)})).filter(x=>x.w>=2).sort((a,b)=>b.w-a.w);
   const byDay={};items.forEach(it=>it.qs.forEach((q,qi)=>H_(it.id,qi).forEach(h=>{if(h.d)(byDay[h.d]=byDay[h.d]||[]).push({it,q,h})})));
   const days=Object.keys(byDay).sort().reverse();
@@ -409,7 +429,7 @@ const reviewHome=()=>{const items=allItems();
   <div class="panel"><h2>날짜별 풀이 기록</h2>
   ${days.length?days.map(d=>{const rows=byDay[d].sort((a,b)=>(a.h.t||0)-(b.h.t||0));const o=rows.filter(r=>r.h.ok).length;
     return `<details${d===days[0]?' open':''}><summary>${dd(d)} · ${rows.length}문제 중 ${o}문제 맞힘</summary>${rows.map(r=>`<div class="check" style="align-items:center"><span style="flex:1">${ox(r.h)}<span class="tag pen">${esc(r.it.subject)}</span>${esc(r.q.label)}${r.h.hints?` <span class="q">힌트 ${r.h.hints}번</span>`:''}<br><span class="q">${esc(r.q.problem.slice(0,40))}${r.q.problem.length>40?'…':''}</span></span><button class="btn sm" data-review="${esc(r.it.id)}">보기</button></div>`).join('')}</details>`}).join(''):'<p class="q">아직 푼 기록이 없어요.</p>'}</div>`};
-const figR=it=>it.hasFigure&&it.img?`<details><summary>그림 보기</summary><button class="figimg" aria-label="그림 크게 보기"><img src="${esc(it.img)}" alt="문제 그림"></button></details>`:'';
+const figR=it=>(needImg(it),it.img)?`<details><summary>그림 보기</summary><button class="figimg" aria-label="그림 크게 보기"><img src="${esc(it.img)}" alt="문제 그림"></button></details>`:'';
 const reviewView=()=>{const it=findItem(V.rv);if(!it){V.rv=null;return kidHome()}const w=wrongCount(it);
   return `<div class="meta"><span><span class="tag pen">${esc(it.subject)}</span>풀이 기록</span><span>${w?`지금까지 ${w}번 틀림`:''}</span></div>
   ${it.concept||it.mistake?`<div class="panel">${it.concept?`<p><span class="tag pen">핵심 개념</span>${esc(it.concept)}</p>`:''}${it.mistake?`<p><span class="tag red">조심할 점</span>${esc(it.mistake)}</p>`:''}</div>`:''}
@@ -424,7 +444,8 @@ const reviewView=()=>{const it=findItem(V.rv);if(!it){V.rv=null;return kidHome()
     ${q.solution?`<details><summary>풀이 글로 보기</summary><div class="ptext" style="font-size:15px">${esc(q.solution)}</div></details>`:''}
     <div id="phost-${qi}"><div class="acts"><button class="btn sm" data-anim="${qi}">칠판 풀이 보기</button></div></div></div>`}).join('')}
   <div class="acts">${hasWrongNow(it)?`<button class="btn pri" data-wrong="${esc(it.id)}">틀린 문제만 다시</button>`:''}<button class="btn" data-solve="${esc(it.id)}">처음부터 다시 풀기</button><button class="btn" id="kidhome">목록으로</button></div>`};
-const figUI=it=>{if(!it.img){return it.hasFigure&&S.qi===0?'<p class="q" style="margin-top:8px">그림이 있는 문제예요. 그림은 교재나 시험지를 함께 보세요.</p>':''}
+const figUI=it=>{if(!it.img&&it.hasImg){needImg(it);return '<p class="q" style="margin-top:8px"><span class="spin"></span>사진 불러오는 중…</p>'}
+  if(!it.img){return it.hasFigure&&S.qi===0?'<p class="q" style="margin-top:8px">그림이 있는 문제예요. 그림은 교재나 시험지를 함께 보세요.</p>':''}
   const lab=it.hasFigure?'그림 보기':'원래 문제 사진 보기';
   return `<div class="acts" style="margin-top:12px"><button class="btn sm" id="figbtn" aria-expanded="false" data-lab="${lab}">${lab}</button></div>
   <div class="fig" id="figbox" hidden><button class="figimg" id="figzoom" aria-label="그림 크게 보기"><img src="${esc(it.img)}" alt="문제 그림"></button>
@@ -501,7 +522,11 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   if(t.id==='figzoom'||t.classList.contains('figimg')){const im=t.querySelector('img');if(!im)return;const z=document.createElement('div');z.className='zoom';z.id='zoomlay';z.innerHTML='<button id="zoomx">닫기</button><img alt="문제 그림 크게">';z.querySelector('img').src=im.src;document.body.appendChild(z);return}
   if(t.id==='zoomx'){const z=$('zoomlay');if(z)z.remove();return}
   if(d.kv){V.kv=d.kv;render();return}
-  if(d.book!==undefined&&!d.uc){V.book=d.book;render();return}
+  if(d.subj!==undefined){V.subj=d.subj;V.book='all';V.page=1;render();window.scrollTo(0,0);return}
+  if(d.ps){K.ps=+d.ps;saveK();V.page=1;render();return}
+  if(d.only){V.only=d.only;V.page=1;render();return}
+  if(d.pg){V.page=+d.pg;render();window.scrollTo(0,0);return}
+  if(d.book!==undefined&&!d.uc){V.book=d.book;V.page=1;render();return}
   if(d.review){V.rv=d.review;S=null;render();window.scrollTo(0,0);return}
   if(d.wrong){const it=findItem(d.wrong);if(!it)return;const set=it.qs.map((q,i)=>i).filter(i=>{const p=P(it.id,i);return p&&!p.ok});if(!set.length)return;
     set.forEach(i=>{delete K.prog[qid(it.id,i)];logEv('reset',it.id,i)});saveK();S={iid:it.id,qi:set[0],set,picked:null,val:'',checked:false,ok:false,hints:0,got:false};V.rv=null;render();window.scrollTo(0,0);return}
