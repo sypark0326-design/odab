@@ -32,8 +32,9 @@ async function handle(m){
   if(busy)return;busy=true;
   try{const jobs=Array.isArray(m.jobs)?m.jobs:[m];let total=0,lines=[];
     for(const j of jobs){if(!NAMES[j.kid])continue;const items=Array.isArray(j.items)?j.items:[];
-      for(let i=0;i<items.length;i+=3){say(`${NAMES[j.kid]}에게 보내는 중… ${Math.min(i+3,items.length)}/${items.length}`);
-        total+=await rpc('odab_put',{p_token:TOK,p_kid:j.kid,p_items:items.slice(i,i+3)})}
+      let i=0;while(i<items.length){let k=i,sz=0;while(k<items.length&&(k===i||sz+JSON.stringify(items[k]).length<700000)){sz+=JSON.stringify(items[k]).length;k++}
+        say(`${NAMES[j.kid]}에게 보내는 중… ${k}/${items.length}`);
+        total+=await rpc('odab_put',{p_token:TOK,p_kid:j.kid,p_items:items.slice(i,k)});i=k}
       if(Array.isArray(j.active))await rpc('odab_active',{p_token:TOK,p_kid:j.kid,p_ids:j.active.map(String)});
       lines.push(`${NAMES[j.kid]} ${items.length}문제`)}
     say(`<span class="ok">✓ 보냈어요: ${esc(lines.join(', ')||'변경 없음')}</span><br><span class="q">아이 페이지를 새로 열면 바로 보여요.</span>`);
