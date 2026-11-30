@@ -424,11 +424,11 @@ const reviewView=()=>{const it=findItem(V.rv);if(!it){V.rv=null;return kidHome()
     ${q.solution?`<details><summary>풀이 글로 보기</summary><div class="ptext" style="font-size:15px">${esc(q.solution)}</div></details>`:''}
     <div id="phost-${qi}"><div class="acts"><button class="btn sm" data-anim="${qi}">칠판 풀이 보기</button></div></div></div>`}).join('')}
   <div class="acts">${hasWrongNow(it)?`<button class="btn pri" data-wrong="${esc(it.id)}">틀린 문제만 다시</button>`:''}<button class="btn" data-solve="${esc(it.id)}">처음부터 다시 풀기</button><button class="btn" id="kidhome">목록으로</button></div>`};
-const figUI=it=>{if(!it.hasFigure)return '';
-  if(!it.img)return S.qi===0?'<p class="q" style="margin-top:8px">그림이 있는 문제예요. 그림은 교재나 시험지를 함께 보세요.</p>':'';
-  return `<div class="acts" style="margin-top:12px"><button class="btn sm" id="figbtn" aria-expanded="false">그림 보기</button></div>
+const figUI=it=>{if(!it.img){return it.hasFigure&&S.qi===0?'<p class="q" style="margin-top:8px">그림이 있는 문제예요. 그림은 교재나 시험지를 함께 보세요.</p>':''}
+  const lab=it.hasFigure?'그림 보기':'원래 문제 사진 보기';
+  return `<div class="acts" style="margin-top:12px"><button class="btn sm" id="figbtn" aria-expanded="false" data-lab="${lab}">${lab}</button></div>
   <div class="fig" id="figbox" hidden><button class="figimg" id="figzoom" aria-label="그림 크게 보기"><img src="${esc(it.img)}" alt="문제 그림"></button>
-  <p class="q">${S.qi===0?'그림을 누르면 크게 볼 수 있어요.':'원래 문제의 그림이에요. 숫자는 위 문제 글에 적힌 대로 풀어요. 그림을 누르면 크게 볼 수 있어요.'}</p></div>`};
+  <p class="q">${S.qi===0||!it.hasFigure?'사진을 누르면 크게 볼 수 있어요.':'원래 문제의 그림이에요. 숫자는 위 문제 글에 적힌 대로 풀어요. 그림을 누르면 크게 볼 수 있어요.'}</p></div>`};
 const solveView=()=>{const it=findItem(S.iid);if(!it){S=null;return kidHome()}
   const n=it.qs.length;
   if(S.qi>=n){const ps=it.qs.map((q,qi)=>P(it.id,qi));const ok=ps.filter(p=>p&&p.ok).length;
@@ -497,7 +497,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
     try{navigator.clipboard.writeText(txt).then(()=>{t.textContent='복사됐어요! 카톡에 붙여넣기 하세요'},fb)}catch(_){fb()}return}
   if(d.solve){const it=findItem(d.solve);if(!it)return;let qi=it.qs.findIndex((q,i)=>!P(it.id,i));if(qi<0){it.qs.forEach((q,i)=>{delete K.prog[qid(it.id,i)];logEv('reset',it.id,i)});saveK();qi=0}
     S={iid:it.id,qi,picked:null,val:'',checked:false,ok:false,hints:0,got:false};V.rv=null;render();window.scrollTo(0,0);return}
-  if(t.id==='figbtn'){const b=$('figbox');if(b){b.hidden=!b.hidden;t.textContent=b.hidden?'그림 보기':'그림 접기';t.setAttribute('aria-expanded',String(!b.hidden))}return}
+  if(t.id==='figbtn'){const b=$('figbox');if(b){b.hidden=!b.hidden;t.textContent=b.hidden?(t.dataset.lab||'그림 보기'):'접기';t.setAttribute('aria-expanded',String(!b.hidden))}return}
   if(t.id==='figzoom'||t.classList.contains('figimg')){const im=t.querySelector('img');if(!im)return;const z=document.createElement('div');z.className='zoom';z.id='zoomlay';z.innerHTML='<button id="zoomx">닫기</button><img alt="문제 그림 크게">';z.querySelector('img').src=im.src;document.body.appendChild(z);return}
   if(t.id==='zoomx'){const z=$('zoomlay');if(z)z.remove();return}
   if(d.kv){V.kv=d.kv;render();return}
