@@ -151,6 +151,9 @@ summary{cursor:pointer;color:var(--pen);font-weight:700;min-height:36px;display:
 .stab.on{color:var(--ink);border-color:var(--red)}.stab b{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--red);color:#fff;font-size:12px;line-height:18px;text-align:center}
 .pager{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:6px 0 10px}
 .pnav{display:flex;align-items:center;justify-content:center;gap:12px;margin:12px 0;font-size:14px;color:var(--mut)}
+.srch{position:relative;margin:0 0 10px}.srch input{width:100%;padding:11px 40px 11px 38px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);font-size:16px}
+.srch::before{content:"🔍";position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:15px;opacity:.6}
+.srch button{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:18px;color:var(--mut);min-width:36px;min-height:36px}
 </style>
 </head>
 <body>
@@ -400,7 +403,7 @@ const kidHome=()=>{
   const items=allItems();const rt=resultText();
   if(!items.length)return `<div class="panel"><h2>아직 받은 문제가 없어요</h2><p>아빠가 문제를 보내면 바로 여기에 나타나요. 이 주소를 홈 화면에 추가해 두세요.</p></div>`;
   if(V.kv==='review')return kidNav()+reviewHome();
-  const items2=subjItems();
+  const items2=V.q&&qn(V.q)?subjItems().filter(it=>itemText(it).includes(qn(V.q))):subjItems();
   const books=[...new Set(items2.map(it=>it.book).filter(Boolean))];
   if(V.book&&V.book!=='all'&&!books.includes(V.book))V.book='all';
   let shown=books.length&&V.book&&V.book!=='all'?items2.filter(it=>it.book===V.book):items2;
@@ -413,6 +416,7 @@ const kidHome=()=>{
     <div><div class="dots">${ps.map(p=>`<i class="${p?(p.ok?'ok':'bad'):''}"></i>`).join('')}</div>
     <div class="row" style="margin-top:8px"><button class="btn sm pri" data-solve="${esc(it.id)}">${done===0?'풀기':done<it.qs.length?'이어 풀기':'다시 풀기'}</button>${hasHist(it)?`<button class="btn sm" data-review="${esc(it.id)}">기록 보기</button>`:''}</div></div></div>`};
   const groups=books.length&&(!V.book||V.book==='all')?books.map(b=>({b,list:pageList.filter(it=>it.book===b)})).concat(pageList.some(it=>!it.book)?[{b:'기타',list:pageList.filter(it=>!it.book)}]:[]).filter(g=>g.list.length):[{b:'',list:pageList}];
+  const srch=`<div class="srch"><input id="ksearch" type="search" placeholder="문제 찾기 (문제 번호, 낱말, 교재)" value="${esc(V.q||'')}" autocomplete="off" enterkeyhint="search">${V.q?'<button id="kqx" aria-label="검색 지우기">✕</button>':''}</div>${V.q?`<p class="q" style="margin:-4px 0 8px">"${esc(V.q)}" 검색 결과 ${shown.length}세트</p>`:''}`;
   const pager=`<div class="pager"><div class="chips"><button class="chip${V.only!=='todo'?' on':''}" data-only="all">모두</button><button class="chip${V.only==='todo'?' on':''}" data-only="todo">안 푼 것만</button></div>
     <div class="chips"><button class="chip${PS===10?' on':''}" data-ps="10">10개씩</button><button class="chip${PS===20?' on':''}" data-ps="20">20개씩</button></div></div>`;
   const pnav=pages>1?`<div class="pnav"><button class="btn sm" data-pg="${V.page-1}" ${V.page<=1?'disabled':''}>‹ 이전</button><span>${V.page} / ${pages} 쪽 · ${shown.length}세트</span><button class="btn sm" data-pg="${V.page+1}" ${V.page>=pages?'disabled':''}>다음 ›</button></div>`:'';
@@ -420,7 +424,7 @@ const kidHome=()=>{
   const pend=(K.q||[]).length;const stBar=SYNC==='off'||pend>1?`<p class="err" style="margin:0 0 12px">인터넷이 끊겨 기록 ${pend}개를 아직 못 보냈어요. 연결되면 자동으로 보내요.</p>`:`<p class="q" style="margin:-4px 0 12px">✓ 기록은 아빠 화면에도 저장돼요 · ${Object.keys(K.prog).length}문제 풀이 기록</p>`;
   return kidNav()+bookNav+stBar+`<div class="panel"><h2>${todoN?`풀 문제가 ${todoN}세트 있어요`:'모두 풀었어요!'}</h2><p class="q">한 세트는 원래 틀린 문제와 비슷한 유형 문제들이에요. 막히면 힌트를 한 단계씩 열어 보세요.</p></div>
   ${rt?`<div class="panel"><h2>오늘 푼 결과</h2><div class="sol ptext">${esc(rt)}</div><div class="acts"><button class="btn pri" id="copyres">결과 복사해서 아빠에게 보내기</button></div><textarea id="resbox" readonly hidden></textarea></div>`:''}
-  ${pager}${pnav}
+  ${srch}${pager}${pnav}
   ${groups.length?groups.map(g=>`${g.b?`<h3>${esc(g.b)} <span class="q">${g.list.length}세트</span></h3>`:''}<div class="list">${g.list.map(card).join('')}</div>`).join(''):'<div class="panel"><p class="q">여기에 보여 줄 문제가 없어요.</p></div>'}
   ${pnav}`};
 
@@ -430,6 +434,8 @@ const wrongCount=it=>it.qs.reduce((a,q,qi)=>a+H_(it.id,qi).filter(h=>!h.ok).leng
 const hasWrongNow=it=>it.qs.some((q,qi)=>{const p=P(it.id,qi);return p&&!p.ok});
 const ox=h=>`<span class="tag ${h.ok?'ok':'red'}">${h.ok?'O':'X'}</span>`;
 const dd=d=>d?d.slice(5).replace('-','/'):'';
+const qn=x=>String(x||'').toLowerCase().replace(/\s+/g,'');
+const itemText=it=>qn([it.subject,it.book,it.concept,it.mistake].concat(it.qs.map(q=>q.problem+' '+(q.choices||[]).join(' '))).join(' '));
 const subjList=()=>[...new Set(allItems().map(it=>it.subject).filter(Boolean))];
 const subjItems=()=>{const ss=subjList();if(!V.subj||V.subj==='all'||!ss.includes(V.subj))return allItems();return allItems().filter(it=>it.subject===V.subj)};
 const subjNav=()=>{const ss=subjList();if(ss.length<2)return '';return `<div class="stabs">${['all'].concat(ss).map(x=>{const list=x==='all'?allItems():allItems().filter(it=>it.subject===x);const n=list.filter(it=>it.qs.some((q,qi)=>!P(it.id,qi))).length;
@@ -516,7 +522,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){const z=$('zoomlay'
 document.addEventListener('change',e=>{const t=e.target;
   if(t.id==='file'&&t.files&&t.files[0]){const f=t.files[0];U.file=f;U.result=null;U.err='';const fr=new FileReader();fr.onload=()=>{U.preview=fr.result;render()};fr.readAsDataURL(f)}
   if(t.dataset&&t.dataset.pick){V.sendSel=V.sendSel||new Set();t.checked?V.sendSel.add(t.dataset.pick):V.sendSel.delete(t.dataset.pick);render()}});
-document.addEventListener('input',e=>{if(e.target.id==='memo')U.memo=e.target.value;if(e.target.id==='ain'&&S)S.val=e.target.value});
+let KQT=null;document.addEventListener('input',e=>{if(e.target.id==='ksearch'){const v=e.target.value;clearTimeout(KQT);KQT=setTimeout(()=>{V.q=v;V.page=1;render();const el=$('ksearch');if(el){el.focus();const L=el.value.length;try{el.setSelectionRange(L,L)}catch(_){}}},250);return}if(e.target.id==='memo')U.memo=e.target.value;if(e.target.id==='ain'&&S)S.val=e.target.value});
 document.addEventListener('submit',e=>{if(e.target.id!=='af')return;e.preventDefault();if(!S||S.checked)return;const v=$('ain').value;if(!v.trim())return;S.val=v;const it=findItem(S.iid);record(sameA(v,it.qs[S.qi].answer))});
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
   if(d.tab){V.tab=d.tab;V.delAsk=null;if(d.tab==='send'){V.sendSel=null;V.sendMsg=''}render();window.scrollTo(0,0);return}
@@ -537,6 +543,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   if(t.id==='figbtn'){const b=$('figbox');if(b){b.hidden=!b.hidden;t.textContent=b.hidden?(t.dataset.lab||'그림 보기'):'접기';t.setAttribute('aria-expanded',String(!b.hidden))}return}
   if(t.id==='figzoom'||t.classList.contains('figimg')){const im=t.querySelector('img');if(!im)return;const z=document.createElement('div');z.className='zoom';z.id='zoomlay';z.innerHTML='<button id="zoomx">닫기</button><img alt="문제 그림 크게">';z.querySelector('img').src=im.src;document.body.appendChild(z);return}
   if(t.id==='zoomx'){const z=$('zoomlay');if(z)z.remove();return}
+  if(t.id==='kqx'){V.q='';V.page=1;render();return}
   if(d.kv){V.kv=d.kv;render();return}
   if(d.subj!==undefined){V.subj=d.subj;V.book='all';V.page=1;render();window.scrollTo(0,0);return}
   if(d.ps){K.ps=+d.ps;saveK();V.page=1;render();return}
