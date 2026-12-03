@@ -310,7 +310,10 @@ const resultText=()=>{const name=(DATA&&DATA.name)||'';const rows=[];let tot=0,o
 const stepsOf=q=>{if(q.steps&&q.steps.length)return q.steps;const lines=sStr(q.solution).split('\n').map(s=>s.trim()).filter(Boolean);
   return lines.map(l=>({say:l,work:/[=+\-×÷^√]|\d/.test(l)&&l.length<40?l:'',mark:''})).concat([{say:'그래서 정답은 '+q.answer+' 이에요.',work:'답: '+q.answer,mark:q.answer}])};
 let PL=null;
-const koVoice=()=>{try{const vs=speechSynthesis.getVoices().filter(v=>/^ko/i.test(v.lang));return vs.find(v=>/google|yuna|sora|heami|natural|online/i.test(v.name))||vs[0]||null}catch(e){return null}};
+let VCS=[];const loadV=()=>{try{const a=speechSynthesis.getVoices();if(a&&a.length)VCS=a}catch(e){}};try{loadV();speechSynthesis.addEventListener('voiceschanged',loadV)}catch(e){}
+/* iOS has novelty voices (Eddy, Flo, Grandma, Grandpa, Reed, Rocko, Sandy, Shelley) that sound stretched; never use them. */
+const BADV=/eddy|flo\b|grandma|grandpa|reed|rocko|sandy|shelley|할머니|할아버지/i;
+const koVoice=()=>{try{if(!VCS.length)loadV();const vs=VCS.filter(v=>/^ko/i.test(v.lang)&&!BADV.test(v.name));return vs.find(v=>/yuna|유나/i.test(v.name))||vs.find(v=>/premium|enhanced|향상|고품질|natural|online|google|sora|heami|sunhi/i.test(v.name))||null}catch(e){return null}};
 const stopPlayer=()=>{if(!PL)return;clearTimeout(PL.timer);PL.playing=false;const sy=document.getElementById('bsay');if(sy)sy.classList.remove('talk');try{speechSynthesis.cancel()}catch(e){}};
 const workHTML=(s)=>{const w=esc(s.work);if(!s.mark)return w;const m=esc(s.mark);const i=w.indexOf(m);return i<0?w:w.slice(0,i)+'<span class="mk">'+m+'</span>'+w.slice(i+m.length)};
 const isAns=(s,i,n)=>i===n-1&&/^(답|정답)\s*[:：]/.test(sStr(s.work));
@@ -328,9 +331,11 @@ const showStep=i=>{if(!PL)return;const n=PL.steps.length;PL.i=Math.max(0,Math.mi
   const bn=$('bnum');if(bn)bn.textContent=(PL.i+1)+' / '+n;const pb=$('bplay');if(pb)pb.textContent=PL.playing?'일시정지':(PL.i>=n-1?'다시 보기':'재생');
   if(!PL.playing)return;
   const next=()=>{if(!PL||!PL.playing)return;if(PL.i<n-1)showStep(PL.i+1);else{PL.playing=false;const p=$('bplay');if(p)p.textContent='다시 보기'}};
-  const SP=K.spd||1;const wait=Math.max(2600,(s.say.length+s.work.length)*95)/SP;
-  if(K.sound!==false&&'speechSynthesis' in window&&s.say){try{const u=new SpeechSynthesisUtterance(s.say);const v=koVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang='ko-KR';u.rate=SP;
-    let fired=false;u.onend=()=>{const sy=$('bsay');if(sy)sy.classList.remove('talk');if(fired)return;fired=true;clearTimeout(PL.timer);PL.timer=setTimeout(next,700)};speechSynthesis.speak(u);PL.timer=setTimeout(()=>{fired=true;next()},wait+6000);return}catch(e){}}
+  const SP=K.spd===.8?.9:K.spd===1.25?1.2:(K.spd||1);const wait=Math.max(2600,(s.say.length+s.work.length)*95)/SP;
+  if(K.sound!==false&&'speechSynthesis' in window&&s.say){try{const u=new SpeechSynthesisUtterance(s.say);const v=koVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang='ko-KR';u.rate=SP;u.pitch=1;u.volume=1;
+    let fired=false;u.onend=()=>{const sy=$('bsay');if(sy)sy.classList.remove('talk');if(fired)return;fired=true;clearTimeout(PL.timer);PL.timer=setTimeout(next,700)};
+    /* speaking right after cancel() makes iOS Safari garble or stretch the voice, so wait a moment */
+    const my=PL;setTimeout(()=>{if(PL!==my||!PL.playing||PL.i!==my.i)return;try{speechSynthesis.speak(u)}catch(e){}},150);PL.timer=setTimeout(()=>{fired=true;next()},wait+6000);return}catch(e){}}
   PL.timer=setTimeout(next,wait)};
 const startPlayer=(q,auto,hid='phost')=>{stopPlayer();const host=$(hid);if(!host)return;const steps=stepsOf(q);if(!steps.length){host.innerHTML='';return}
   PL={steps,i:0,playing:!!auto,timer:null,host:hid};host.innerHTML=playerHTML(steps);showStep(0)};
@@ -565,7 +570,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   if(t.id==='bnext'&&PL){PL.playing=false;showStep(PL.i+1);return}
   if(t.id==='bprev'&&PL){PL.playing=false;showStep(PL.i-1);return}
   if(t.id==='breplay'&&PL){PL.playing=true;showStep(0);return}
-  if(t.id==='bspd'){const o=[1,1.25,.8];K.spd=o[(o.indexOf(K.spd||1)+1)%3];saveK();t.textContent=K.spd===1?'보통 속도':K.spd>1?'빠르게':'천천히';return}
+  if(t.id==='bspd'){const o=[1,1.2,.9];K.spd=o[(o.indexOf(K.spd||1)+1)%3];saveK();t.textContent=K.spd===1?'보통 속도':K.spd>1?'빠르게':'천천히';return}
   if(t.id==='bsnd'){K.sound=K.sound===false;saveK();t.textContent=K.sound===false?'🔇 소리 끔':'🔊 소리 켬';if(K.sound===false){try{speechSynthesis.cancel()}catch(e){}}return}
   if(d.pickc!==undefined&&S&&!S.checked){const it=findItem(S.iid),q=it.qs[S.qi],i=+d.pickc,idx=ansIndex(q.answer,q.choices);S.picked=i;record(idx?i+1===idx:sameA(q.choices[i],q.answer));return}
   if(t.id==='selfok'&&S){const it=findItem(S.iid);S.ok=true;K.prog[qid(it.id,S.qi)].ok=true;const hh=K.hist[qid(it.id,S.qi)];if(hh&&hh.length)hh[hh.length-1].ok=true;saveK();logEv('selfok',it.id,S.qi);render();return}
