@@ -159,7 +159,7 @@ summary{cursor:pointer;color:var(--pen);font-weight:700;min-height:36px;display:
 <body>
 <header class="band">
   <div class="wrap">
-    <div class="top"><h1>윤서 <em>오답</em>노트</h1><span class="who" id="who"></span></div>
+    <div class="top"><h1><span id="kidname"></span><em>오답</em>노트</h1><span class="who" id="who"></span></div>
     <nav class="tabs" id="tabs" aria-label="화면"></nav>
   </div>
 </header>
@@ -278,6 +278,7 @@ const loadData=async()=>{if(!TOKEN){dataState='notoken';render();return}
     try{K.lastData={name,items:DATA.items.map(it=>Object.assign({},it,{img:''}))};saveK()}catch(e){}
     if(name){document.title=name+' 오답노트';document.documentElement.dataset.name=name}}
   catch(e){if(K.lastData&&K.lastData.items){DATA=K.lastData;dataState='ok';SYNC='off'}else dataState='fail'}
+  {const nm=DATA&&DATA.name||'';const el=document.getElementById('kidname');if(el)el.textContent=nm?nm+' ':'';if(nm){document.title=nm+' 오답노트'}}
   render();
   try{const evs=await rpc('odab_mine',{p_token:TOKEN});const r=ev2k(evs);K.prog=r.prog;K.hist=r.hist;applyQ();saveK();SYNC='ok';if(!S)render();flush()}catch(e){SYNC='off';if(!S)render()}};
 
