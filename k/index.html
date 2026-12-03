@@ -409,12 +409,15 @@ const kidHome=()=>{
   if(!items.length)return `<div class="panel"><h2>아직 받은 문제가 없어요</h2><p>아빠가 문제를 보내면 바로 여기에 나타나요. 이 주소를 홈 화면에 추가해 두세요.</p></div>`;
   if(V.kv==='review')return kidNav()+reviewHome();
   const items2=V.q&&qn(V.q)?subjItems().filter(it=>itemText(it).includes(qn(V.q))):subjItems();
-  const books=[...new Set(items2.map(it=>it.book).filter(Boolean))];
+  const books=[...new Set(items2.map(it=>it.book).filter(Boolean))];if(K.sort==='cat')books.sort((a,b)=>a.localeCompare(b,'ko',{numeric:true}));
   if(V.book&&V.book!=='all'&&!books.includes(V.book))V.book='all';
   let shown=books.length&&V.book&&V.book!=='all'?items2.filter(it=>it.book===V.book):items2;
   const secs=V.book&&V.book!=='all'?[...new Set(shown.map(it=>it.sec).filter(Boolean))]:[];if(V.sec&&V.sec!=='all'&&!secs.includes(V.sec))V.sec='all';
   if(secs.length&&V.sec&&V.sec!=='all')shown=shown.filter(it=>it.sec===V.sec);
   if(V.only==='todo')shown=shown.filter(it=>it.qs.some((q,qi)=>!P(it.id,qi)));
+  {const so=K.sort||'new',wn=it=>it.qs.filter((q,qi)=>{const p=P(it.id,qi);return p&&!p.ok}).length,td=it=>it.qs.some((q,qi)=>!P(it.id,qi))?1:0,nw=(a,b)=>(b.created||0)-(a.created||0);
+   const ko=(a,b)=>String(a||'').localeCompare(String(b||''),'ko',{numeric:true});
+   shown=shown.slice().sort(so==='old'?(a,b)=>-nw(a,b):so==='cat'?(a,b)=>ko(a.book||'힣',b.book||'힣')||ko(a.sec||'힣',b.sec||'힣')||nw(a,b):so==='wrong'?(a,b)=>wn(b)-wn(a)||td(b)-td(a)||nw(a,b):nw)}
   const PS=K.ps===20?20:10,pages=Math.max(1,Math.ceil(shown.length/PS));V.page=Math.min(Math.max(1,V.page||1),pages);
   const pageList=shown.slice((V.page-1)*PS,V.page*PS);
   const bookNav=books.length?`<div class="chips" style="margin-bottom:14px"><button class="chip${!V.book||V.book==='all'?' on':''}" data-book="all">전체 교재</button>${books.map(b=>{const n=items2.filter(it=>it.book===b&&it.qs.some((q,qi)=>!P(it.id,qi))).length;return `<button class="chip${V.book===b?' on':''}" data-book="${esc(b)}">${esc(b)}${n?` · ${n}`:''}</button>`}).join('')}</div>${secs.length?`<div class="chips" style="margin:-6px 0 14px"><button class="chip${!V.sec||V.sec==='all'?' on':''}" data-sec="all">전체 구분</button>${secs.map(x=>{const n=items2.filter(it=>it.book===V.book&&it.sec===x&&it.qs.some((q,qi)=>!P(it.id,qi))).length;return `<button class="chip${V.sec===x?' on':''}" data-sec="${esc(x)}">${esc(x)}${n?` · ${n}`:''}</button>`}).join('')}</div>`:''}`:'';
@@ -425,6 +428,7 @@ const kidHome=()=>{
   const groups=books.length&&(!V.book||V.book==='all')?books.map(b=>({b,list:pageList.filter(it=>it.book===b)})).concat(pageList.some(it=>!it.book)?[{b:'기타',list:pageList.filter(it=>!it.book)}]:[]).filter(g=>g.list.length):[{b:'',list:pageList}];
   const srch=`<div class="srch"><input id="ksearch" type="search" placeholder="문제 찾기 (문제 번호, 낱말, 교재, 구분)" value="${esc(V.q||'')}" autocomplete="off" enterkeyhint="search">${V.q?'<button id="kqx" aria-label="검색 지우기">✕</button>':''}</div>${V.q?`<p class="q" style="margin:-4px 0 8px">"${esc(V.q)}" 검색 결과 ${shown.length}세트</p>`:''}`;
   const pager=`<div class="pager"><div class="chips"><button class="chip${V.only!=='todo'?' on':''}" data-only="all">모두</button><button class="chip${V.only==='todo'?' on':''}" data-only="todo">안 푼 것만</button></div>
+    <div class="chips">${[['new','최신순'],['old','오래된순'],['cat','교재·구분순'],['wrong','틀린 것 먼저']].map(([k,l])=>`<button class="chip${(K.sort||'new')===k?' on':''}" data-ksort="${k}">${l}</button>`).join('')}</div>
     <div class="chips"><button class="chip${PS===10?' on':''}" data-ps="10">10개씩</button><button class="chip${PS===20?' on':''}" data-ps="20">20개씩</button></div></div>`;
   const pnav=pages>1?`<div class="pnav"><button class="btn sm" data-pg="${V.page-1}" ${V.page<=1?'disabled':''}>‹ 이전</button><span>${V.page} / ${pages} 쪽 · ${shown.length}세트</span><button class="btn sm" data-pg="${V.page+1}" ${V.page>=pages?'disabled':''}>다음 ›</button></div>`:'';
   const todoN=items2.filter(it=>it.qs.some((q,qi)=>!P(it.id,qi))).length;
@@ -554,6 +558,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   if(d.kv){V.kv=d.kv;render();return}
   if(d.subj!==undefined){V.subj=d.subj;V.book='all';V.sec='all';V.page=1;render();window.scrollTo(0,0);return}
   if(d.ps){K.ps=+d.ps;saveK();V.page=1;render();return}
+  if(d.ksort){K.sort=d.ksort;saveK();V.page=1;render();return}
   if(d.only){V.only=d.only;V.page=1;render();return}
   if(d.pg){V.page=+d.pg;render();window.scrollTo(0,0);return}
   if(d.book!==undefined&&!d.uc){V.book=d.book;V.sec='all';V.page=1;render();return}
