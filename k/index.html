@@ -267,6 +267,7 @@ const needImg=it=>{if(!it||it.img||!it.hasImg||IMGQ.has(it.id)||!TOKEN)return;IM
 const toItem=i=>{if(!i||!i.id||i.kind==='passage')return null;const it={pid:sStr(i.pid),ptitle:sStr(i.ptitle),hasImg:!!i.hasImg||!!i.img,id:sStr(i.id),subject:sStr(i.subject),book:sStr(i.book),sec:i.book?sStr(i.sec):'',created:+i.created||0,hasFigure:!!i.hasFigure,img:typeof i.img==='string'&&/^data:image\/(jpeg|png|webp);base64,/.test(i.img)?i.img:'',concept:sStr(i.concept),mistake:sStr(i.mistake),qs:(Array.isArray(i.qs)?i.qs:[]).map(q=>({label:sStr(q.label),...cleanQ(q)})).filter(q=>q.problem)};return it.qs.length?it:null};
 let PASS={};
 const toPass=i=>i&&i.id&&i.kind==='passage'?{id:sStr(i.id),title:sStr(i.title)||'지문',hasImg:!!i.hasImg||!!i.img,img:typeof i.img==='string'&&/^data:image\/(jpeg|png|webp);base64,/.test(i.img)?i.img:''}:null;
+const stubPass=list=>{(list||[]).forEach(it=>{if(it&&it.pid&&!PASS[it.pid])PASS[it.pid]={id:it.pid,title:it.ptitle||'지문',hasImg:true,img:''}})};
 const psgBtn=it=>it&&it.pid&&PASS[it.pid]?`<button class="btn sm psgb" data-psg="${esc(it.pid)}" style="margin-top:10px">📖 관련 지문 보기 · ${esc(PASS[it.pid].title)}</button>`:'';
 const loadPass=p=>{if(!p||p.img||p.loading||!p.hasImg||!TOKEN)return;p.loading=true;p.err=false;
   rpc('odab_img',{p_token:TOKEN,p_id:p.id}).then(v=>{const u=typeof v==='string'?v:'';if(/^data:image\/(jpeg|png|webp);base64,/.test(u))p.img=u;else p.err=true}).catch(()=>{p.err=true}).finally(()=>{p.loading=false;if(S)render()})};
@@ -291,11 +292,11 @@ const logEv=(kind,iid,qi,extra)=>{const it=findItem(iid);const q=it&&it.qs[qi];K
   K.q.push(Object.assign({qid:qid(iid,qi),kind,t:Date.now(),d:today,subject:it?it.subject:'',book:it?it.book:'',concept:it?it.concept:'',label:q?q.label:''},extra||{}));saveK();flush()};
 const loadData=async()=>{if(!TOKEN){dataState='notoken';render();return}
   try{let rows;try{rows=await rpc('odab_items_lite',{p_token:TOKEN})}catch(e){if(!/404/.test(e.message))throw e;rows=await rpc('odab_items',{p_token:TOKEN})}const name=rows&&rows[0]?rows[0].name:'';
-    const items=(rows||[]).map(r=>toItem(r.data)).filter(Boolean);PASS={};(rows||[]).forEach(r=>{const p=toPass(r.data);if(p)PASS[p.id]=p});
+    const items=(rows||[]).map(r=>toItem(r.data)).filter(Boolean);PASS={};(rows||[]).forEach(r=>{const p=toPass(r.data);if(p)PASS[p.id]=p});stubPass(items);
     DATA={name,items:items.sort((a,b)=>b.created-a.created)};dataState='ok';
     try{K.lastData={name,items:DATA.items.map(it=>Object.assign({},it,{img:''})),pass:Object.values(PASS).map(p=>Object.assign({},p,{img:''}))};saveK()}catch(e){}
     if(name){document.title=name+' 오답노트';document.documentElement.dataset.name=name}}
-  catch(e){if(K.lastData&&K.lastData.items){DATA=K.lastData;PASS={};(K.lastData.pass||[]).forEach(p=>{if(p&&p.id)PASS[p.id]=p});dataState='ok';SYNC='off'}else dataState='fail'}
+  catch(e){if(K.lastData&&K.lastData.items){DATA=K.lastData;PASS={};(K.lastData.pass||[]).forEach(p=>{if(p&&p.id)PASS[p.id]=p});stubPass(DATA.items||[]);dataState='ok';SYNC='off'}else dataState='fail'}
   {const nm=DATA&&DATA.name||'';const el=document.getElementById('kidname');if(el)el.textContent=nm?nm+' ':'';if(nm){document.title=nm+' 오답노트'}}
   render();
   try{const evs=await rpc('odab_mine',{p_token:TOKEN});const r=ev2k(evs);K.prog=r.prog;K.hist=r.hist;applyQ();saveK();SYNC='ok';if(!S)render();flush()}catch(e){SYNC='off';if(!S)render()}};
