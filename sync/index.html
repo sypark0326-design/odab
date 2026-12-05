@@ -36,7 +36,7 @@ async function handle(m){
         say(`${NAMES[j.kid]}에게 보내는 중… ${k}/${items.length}`);
         total+=await rpc('odab_put',{p_token:TOK,p_kid:j.kid,p_items:items.slice(i,k)});i=k}
       if(Array.isArray(j.active))await rpc('odab_active',{p_token:TOK,p_kid:j.kid,p_ids:j.active.map(String)});
-      lines.push(`${NAMES[j.kid]} ${items.length}문제`)}
+      {const np=items.filter(x=>x&&x.kind==='passage').length;lines.push(`${NAMES[j.kid]} ${items.length-np}문제${np?` · 지문 ${np}개`:''}`)}}
     say(`<span class="ok">✓ 보냈어요: ${esc(lines.join(', ')||'변경 없음')}</span><br><span class="q">아이 페이지를 새로 열면 바로 보여요.</span>`);
     reply({type:'odab-done',ok:true,total});
     if(src)setTimeout(()=>{try{window.close()}catch(e){}},1500)}

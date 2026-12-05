@@ -143,6 +143,7 @@ summary{cursor:pointer;color:var(--pen);font-weight:700;min-height:36px;display:
 .figimg img{display:block;width:100%;max-height:360px;object-fit:contain}
 .fig .q{margin-top:4px}
 .zoom{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.9);overflow:auto;padding:56px 8px 16px}
+.zoom .pbody{max-width:1000px;margin:0 auto}
 .zoom img{display:block;width:100%;max-width:1000px;margin:0 auto;background:#fff;border-radius:8px}
 .zoom button{position:fixed;top:8px;right:8px;min-height:44px;padding:0 16px;border-radius:10px;border:0;background:#fff;color:#111;font-weight:700}
 @media(max-width:480px){.item{grid-template-columns:64px minmax(0,1fr)}.item img{width:64px;height:64px}h1{font-size:26px}}
@@ -258,7 +259,14 @@ const sendToKid=async()=>{const sel=V.sendSel||new Set();const notes=NOTES.filte
 const IMGQ=new Set();
 const needImg=it=>{if(!it||it.img||!it.hasImg||IMGQ.has(it.id)||!TOKEN)return;IMGQ.add(it.id);
   rpc('odab_img',{p_token:TOKEN,p_id:it.id}).then(v=>{const u=typeof v==='string'?v:'';if(/^data:image\/(jpeg|png|webp);base64,/.test(u)){it.img=u;if(S&&S.iid===it.id&&!S.checked||V.rv===it.id)render()}}).catch(()=>{IMGQ.delete(it.id)})};
-const toItem=i=>{if(!i||!i.id)return null;const it={hasImg:!!i.hasImg||!!i.img,id:sStr(i.id),subject:sStr(i.subject),book:sStr(i.book),sec:i.book?sStr(i.sec):'',created:+i.created||0,hasFigure:!!i.hasFigure,img:typeof i.img==='string'&&/^data:image\/(jpeg|png|webp);base64,/.test(i.img)?i.img:'',concept:sStr(i.concept),mistake:sStr(i.mistake),qs:(Array.isArray(i.qs)?i.qs:[]).map(q=>({label:sStr(q.label),...cleanQ(q)})).filter(q=>q.problem)};return it.qs.length?it:null};
+const toItem=i=>{if(!i||!i.id||i.kind==='passage')return null;const it={pid:sStr(i.pid),ptitle:sStr(i.ptitle),hasImg:!!i.hasImg||!!i.img,id:sStr(i.id),subject:sStr(i.subject),book:sStr(i.book),sec:i.book?sStr(i.sec):'',created:+i.created||0,hasFigure:!!i.hasFigure,img:typeof i.img==='string'&&/^data:image\/(jpeg|png|webp);base64,/.test(i.img)?i.img:'',concept:sStr(i.concept),mistake:sStr(i.mistake),qs:(Array.isArray(i.qs)?i.qs:[]).map(q=>({label:sStr(q.label),...cleanQ(q)})).filter(q=>q.problem)};return it.qs.length?it:null};
+let PASS={};
+const toPass=i=>i&&i.id&&i.kind==='passage'?{id:sStr(i.id),title:sStr(i.title)||'지문',hasImg:!!i.hasImg||!!i.img,img:typeof i.img==='string'&&/^data:image\/(jpeg|png|webp);base64,/.test(i.img)?i.img:''}:null;
+const psgBtn=it=>it&&it.pid&&PASS[it.pid]?`<button class="btn sm psgb" data-psg="${esc(it.pid)}" style="margin-top:10px">📖 관련 지문 보기 · ${esc(PASS[it.pid].title)}</button>`:'';
+const openPsg=pid=>{const p=PASS[pid];if(!p)return;const old=$('zoomlay');if(old)old.remove();const z=document.createElement('div');z.className='zoom';z.id='zoomlay';z.setAttribute('role','dialog');z.setAttribute('aria-label','관련 지문');
+  z.innerHTML='<button id="zoomx">닫기</button><p style="color:#fff;text-align:center;margin:0 0 10px;font-weight:700"></p><div class="pbody"></div>';z.querySelector('p').textContent='📖 '+p.title;document.body.appendChild(z);
+  const body=z.querySelector('.pbody');const show=()=>{if(p.img){body.innerHTML='';const im=document.createElement('img');im.alt='관련 지문';im.src=p.img;body.appendChild(im)}else body.innerHTML='<p style="color:#fff;text-align:center">'+(p.err?'지문을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.':'<span class="spin"></span> 지문 불러오는 중…')+'</p>'};
+  show();if(!p.img&&p.hasImg&&TOKEN){p.err=false;rpc('odab_img',{p_token:TOKEN,p_id:p.id}).then(v=>{const u=typeof v==='string'?v:'';if(/^data:image\/(jpeg|png|webp);base64,/.test(u))p.img=u;else p.err=true;if(document.body.contains(z))show()}).catch(()=>{p.err=true;if(document.body.contains(z))show()})}else if(!p.img){p.err=true;show()}};
 const ev2k=evs=>{const prog={},hist={};(evs||[]).forEach(e=>{const k=e.qid,t=Date.parse(e.created_at)||0,d=ymd(new Date(t));
     if(e.kind==='attempt'){prog[k]={ok:!!e.ok,hints:e.hints||0,date:d};(hist[k]=hist[k]||[]).push({d,t,ok:!!e.ok,hints:e.hints||0,ans:e.answer})}
     else if(e.kind==='reset'){delete prog[k]}
@@ -273,11 +281,11 @@ const logEv=(kind,iid,qi,extra)=>{const it=findItem(iid);const q=it&&it.qs[qi];K
   K.q.push(Object.assign({qid:qid(iid,qi),kind,t:Date.now(),d:today,subject:it?it.subject:'',book:it?it.book:'',concept:it?it.concept:'',label:q?q.label:''},extra||{}));saveK();flush()};
 const loadData=async()=>{if(!TOKEN){dataState='notoken';render();return}
   try{let rows;try{rows=await rpc('odab_items_lite',{p_token:TOKEN})}catch(e){if(!/404/.test(e.message))throw e;rows=await rpc('odab_items',{p_token:TOKEN})}const name=rows&&rows[0]?rows[0].name:'';
-    const items=(rows||[]).map(r=>toItem(r.data)).filter(Boolean);
+    const items=(rows||[]).map(r=>toItem(r.data)).filter(Boolean);PASS={};(rows||[]).forEach(r=>{const p=toPass(r.data);if(p)PASS[p.id]=p});
     DATA={name,items:items.sort((a,b)=>b.created-a.created)};dataState='ok';
-    try{K.lastData={name,items:DATA.items.map(it=>Object.assign({},it,{img:''}))};saveK()}catch(e){}
+    try{K.lastData={name,items:DATA.items.map(it=>Object.assign({},it,{img:''})),pass:Object.values(PASS).map(p=>Object.assign({},p,{img:''}))};saveK()}catch(e){}
     if(name){document.title=name+' 오답노트';document.documentElement.dataset.name=name}}
-  catch(e){if(K.lastData&&K.lastData.items){DATA=K.lastData;dataState='ok';SYNC='off'}else dataState='fail'}
+  catch(e){if(K.lastData&&K.lastData.items){DATA=K.lastData;PASS={};(K.lastData.pass||[]).forEach(p=>{if(p&&p.id)PASS[p.id]=p});dataState='ok';SYNC='off'}else dataState='fail'}
   {const nm=DATA&&DATA.name||'';const el=document.getElementById('kidname');if(el)el.textContent=nm?nm+' ':'';if(nm){document.title=nm+' 오답노트'}}
   render();
   try{const evs=await rpc('odab_mine',{p_token:TOKEN});const r=ev2k(evs);K.prog=r.prog;K.hist=r.hist;applyQ();saveK();SYNC='ok';if(!S)render();flush()}catch(e){SYNC='off';if(!S)render()}};
@@ -470,7 +478,7 @@ const reviewView=()=>{const it=findItem(V.rv);if(!it){V.rv=null;return kidHome()
   ${it.qs.map((q,qi)=>{const hs=H_(it.id,qi);const last=hs[hs.length-1];
     return `<div class="paper" style="margin-bottom:12px"><div class="meta" style="margin-bottom:4px"><b style="color:var(--ink)">${esc(q.label)}</b><span>${last?ox(last):'<span class="tag">안 풀었음</span>'}</span></div>
     <div class="ptext">${esc(q.problem)}</div>${q.choices.length?`<div style="margin-top:6px;white-space:pre-wrap">${q.choices.map(esc).join('\n')}</div>`:''}
-    ${figR(it)}
+    ${psgBtn(it)}${figR(it)}
     ${last?`<p style="margin-top:10px"><span class="tag">내 답</span>${last.ans==null?'<span class="q">기록 없음</span>':(esc(last.ans)||'<span class="q">(빈칸)</span>')}</p>`:''}
     <p><span class="tag red">정답</span>${esc(q.answer)}</p>
     ${hs.length?`<p class="q">풀이 기록: ${hs.map(h=>`${dd(h.d)} ${h.ok?'O':'X'}${h.hints?`(힌트 ${h.hints})`:''}`).join(' · ')}</p>`:''}
@@ -512,7 +520,7 @@ const solveView=()=>{const it=findItem(S.iid);if(!it){S=null;return kidHome()}
   }
   return `<div class="meta"><span><span class="tag pen">${esc(it.subject)}</span>${esc(q.label)}</span><span>${S.set?'틀린 문제 ':''}${pos+1} / ${tot}</span></div><div class="bar"><i style="width:${pos/tot*100}%"></i></div>
   ${S.set?'':`<div class="qnav">${it.qs.map((qq,i)=>{const p=P(it.id,i);return `<button class="qn${i===S.qi?' cur':''}${p?(p.ok?' ok':' bad'):''}" data-jump="${i}">${i===0?'원래 문제':'유사 '+i}</button>`}).join('')}</div>`}
-  <div class="paper"><div class="ptext">${esc(q.problem)}</div>${figUI(it)}${ansUI}</div>
+  <div class="paper"><div class="ptext">${esc(q.problem)}</div>${psgBtn(it)}${figUI(it)}${ansUI}</div>
   ${shown.length?`<div class="hints">${shown.map((h,i)=>`<div class="hint${i===shown.length-1&&!S.checked?' new':''}"><b>힌트 ${i+1} / ${q.hints.length}</b>${esc(h)}</div>`).join('')}</div>`:''}
   ${hintUI}
   ${fb}
@@ -554,6 +562,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
     S={iid:it.id,qi,picked:null,val:'',checked:false,ok:false,hints:0,got:false};V.rv=null;render();window.scrollTo(0,0);return}
   if(t.id==='figbtn'){const b=$('figbox');if(b){b.hidden=!b.hidden;t.textContent=b.hidden?(t.dataset.lab||'그림 보기'):'접기';t.setAttribute('aria-expanded',String(!b.hidden))}return}
   if(t.id==='figzoom'||t.classList.contains('figimg')){const im=t.querySelector('img');if(!im)return;const z=document.createElement('div');z.className='zoom';z.id='zoomlay';z.innerHTML='<button id="zoomx">닫기</button><img alt="문제 그림 크게">';z.querySelector('img').src=im.src;document.body.appendChild(z);return}
+  if(t.dataset&&t.dataset.psg){openPsg(t.dataset.psg);return}
   if(t.id==='zoomx'){const z=$('zoomlay');if(z)z.remove();return}
   if(t.id==='kqx'){V.q='';V.page=1;render();return}
   if(d.kv){V.kv=d.kv;render();return}
