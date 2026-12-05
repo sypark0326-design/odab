@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>윤서 영단어</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: a study tool a middle-schooler opens every evening
+   IDEA a ring-bound stack of word cards, one card on top, flipped by tapping
+   PICTURE the large flashcard itself (or the quiz card), live and tappable
+   COLOUR cobalt band, white card, tangerine accent for "now", green/red for right/wrong
+   TYPE Lexend for English words, Noto Sans KR for Korean
+   LAYOUT one centred column (max 640px): band with title, level, day and streak; step tabs; card; actions */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d111e);--ink:light-dark(#151a2e,#eef0f8);--mut:light-dark(#5b6280,#a3aac4);--band:light-dark(#2443d6,#1b2f9c);--card:light-dark(#ffffff,#181e33);--line:light-dark(#d8dcea,#2c3452);--soft:light-dark(#eef1ff,#1b2445);--acc:#ff6b2c;--ok:light-dark(#128a4a,#3fcf7f);--bad:light-dark(#d93a3f,#ff6b6f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.en{font-family:Lexend,"Noto Sans KR",sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.band{background:var(--band);color:#fff;padding:20px max(16px,4vw) 18px}
+.wrap{max-width:640px;margin:0 auto}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:32px;line-height:1.05;letter-spacing:-.02em;font-weight:900}
+.lv{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+.chip{border:1.5px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:999px;padding:6px 14px;min-height:36px;font-size:14px}
+.chip.on{background:#fff;color:#1b2f9c;border-color:#fff;font-weight:700}
+.chip.soon{opacity:.6}
+.daynav{display:flex;align-items:center;gap:4px}
+.daynav button{width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:18px}
+.daynav button:disabled{opacity:.3;cursor:default}
+.dayno{font-family:Lexend,sans-serif;font-weight:700;font-size:22px;padding:0 6px;white-space:nowrap}
+.dayno small{font-weight:400;font-size:14px;opacity:.75}
+.streak{display:flex;align-items:center;gap:12px;margin-top:16px}
+.cells{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;flex:1}
+.cell{aspect-ratio:1;border-radius:5px;background:rgba(255,255,255,.16);position:relative}
+.cell.on{background:var(--acc)}
+.cell.today{box-shadow:0 0 0 2px #fff inset}
+.snum{font-size:14px;white-space:nowrap}
+.snum b{font-family:Lexend,sans-serif;font-size:22px}
+.tabs{display:flex;gap:6px;padding:14px max(16px,4vw) 0;max-width:672px;margin:0 auto;flex-wrap:wrap}
+.tab{flex:1 1 auto;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:8px 10px;min-height:44px;font-size:14px;text-align:center;white-space:nowrap}
+.tab.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--card));font-weight:700}
+.tab .n{font-family:Lexend,sans-serif;color:var(--mut);margin-left:4px}
+main{padding:14px max(16px,4vw) 40px}
+.stage{max-width:640px;margin:0 auto}
+.meta{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--mut);margin-bottom:8px}
+.bar{height:6px;background:var(--soft);border-radius:3px;overflow:hidden;margin-bottom:12px}
+.bar i{display:block;height:100%;background:var(--acc);transition:width .25s}
+.card{perspective:1200px;height:clamp(330px,64vw,390px);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.inner{position:relative;width:100%;height:100%;transition:transform .45s cubic-bezier(.2,.7,.2,1);transform-style:preserve-3d}
+.card.on .inner{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--card);border:2px solid var(--line);border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;box-shadow:0 6px 0 var(--soft)}
+.face.back{transform:rotateY(180deg);border-color:var(--band);padding:44px 22px 22px;overflow-y:auto}
+.pos{display:inline-block;font-size:.55em;font-weight:700;color:#fff;background:var(--band);border-radius:6px;padding:1px 6px;margin:0 4px 0 2px;vertical-align:.25em;line-height:1.5}
+.prompt .pos,.opt .pos,.list .pos{font-size:12px;vertical-align:.15em}
+.holes{position:absolute;top:12px;left:0;right:0;display:flex;justify-content:center;gap:56px}
+.holes span{width:12px;height:12px;border-radius:50%;background:var(--bg);border:2px solid var(--line)}
+.kind{position:absolute;top:14px;left:18px;font-size:13px;color:var(--mut)}
+.word{font-size:clamp(34px,8vw,48px);font-weight:700;line-height:1.1;letter-spacing:-.02em;overflow-wrap:anywhere}
+.mean{font-size:clamp(21px,5vw,27px);font-weight:700;line-height:1.4}
+.ex{margin-top:16px;padding-top:14px;border-top:1px dashed var(--line);font-size:16px;color:var(--mut);width:100%}
+.ex .en{font-size:17px;margin-bottom:2px}
+.ex .en{color:var(--ink)}
+.tap{position:absolute;bottom:14px;font-size:13px;color:var(--mut)}
+.spk{position:absolute;top:10px;right:12px;width:44px;height:44px;border-radius:50%;border:0;background:var(--soft);display:grid;place-items:center}
+.spk svg{width:22px;height:22px}
+.acts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:16px}
+.btn{min-height:54px;border-radius:14px;border:2px solid var(--line);background:var(--card);font-size:17px;font-weight:700}
+.btn.pri{background:var(--band);border-color:var(--band);color:#fff}
+.btn.acc{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.no{color:var(--bad)}
+.btn.wide{grid-column:1/-1}
+.panel{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:24px;box-shadow:0 6px 0 var(--soft)}
+.q{font-size:14px;color:var(--mut)}
+.prompt{font-size:clamp(26px,6vw,34px);font-weight:700;line-height:1.25;margin:6px 0 4px;overflow-wrap:anywhere}
+.opts{display:grid;gap:8px;margin-top:16px}
+.opt{text-align:left;min-height:52px;padding:10px 16px;border-radius:12px;border:2px solid var(--line);background:var(--bg);font-size:17px}
+.opt.ok{border-color:var(--ok);color:var(--ok);font-weight:700}
+.opt.bad{border-color:var(--bad);color:var(--bad);text-decoration:line-through}
+.hint{font-family:Lexend,sans-serif;letter-spacing:.2em;color:var(--mut);font-size:20px}
+input[type=text]{width:100%;font:600 20px Lexend,sans-serif;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);margin-top:14px}
+.fb{margin-top:14px;padding:12px 14px;border-radius:12px;font-size:16px}
+.fb.ok{background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.fb.bad{background:color-mix(in srgb,var(--bad) 12%,transparent)}
+.big{font-family:Lexend,sans-serif;font-size:clamp(56px,16vw,88px);font-weight:700;line-height:1;color:var(--band)}
+:root[data-theme=dark] .big{color:#8ea2ff}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .big{color:#8ea2ff}}
+.list{list-style:none;padding:0;margin:14px 0 0;border-top:1px solid var(--line)}
+.list li{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.list .en{font-weight:600;flex:0 1 45%;overflow-wrap:anywhere}
+.list .ko{flex:1;color:var(--mut)}
+.x{width:40px;height:40px;border:0;border-radius:50%;background:var(--soft);flex:none}
+.note{font-size:13px;color:var(--mut);margin-top:22px;text-align:center}
+.seg{display:flex;background:var(--soft);border-radius:12px;padding:4px;gap:4px;margin-bottom:12px}
+.seg button{flex:1;border:0;background:transparent;border-radius:9px;min-height:40px;font-size:14px;color:var(--mut)}
+.seg button.on{background:var(--card);color:var(--ink);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.wex{margin-top:10px;font-size:17px}
+.hintrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;flex-wrap:wrap}
+.spk2{display:inline-flex;align-items:center;gap:6px;border:0;background:var(--soft);border-radius:999px;padding:6px 14px 6px 10px;min-height:40px;font-size:14px}
+.spk2 svg{width:20px;height:20px}
+.wbig{font-size:22px;color:var(--ink)}
+.padwrap{position:relative;margin-top:14px}
+#pad{display:block;width:100%;height:190px;border:2px solid var(--line);border-radius:14px;touch-action:none;color:var(--ink);cursor:crosshair;
+  background:linear-gradient(to bottom,transparent 54px,color-mix(in srgb,var(--band) 25%,transparent) 54px 55px,transparent 55px 94px,color-mix(in srgb,var(--band) 25%,transparent) 94px 95px,transparent 95px 134px,color-mix(in srgb,var(--acc) 55%,transparent) 134px 136px,transparent 136px),var(--bg)}
+.padclr{position:absolute;top:8px;right:8px;border:0;background:var(--soft);border-radius:999px;padding:6px 14px;min-height:36px;font-size:13px}
+.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+@media(prefers-reduced-motion:reduce){.shake{animation:none}}
+.sync{max-width:640px;margin:8px auto 0;padding:0 max(16px,4vw);font-size:13px;color:var(--ok);min-height:1em}
+.sync.bad{color:var(--bad);font-weight:700}
+.copybox{width:100%;min-height:110px;margin-top:10px;font:15px/1.5 "Noto Sans KR",sans-serif;padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+h3{font-size:17px;margin:22px 0 8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:8px;margin:16px 0}
+.kpis div{background:var(--soft);border-radius:12px;padding:10px 12px}
+.kpis b{display:block;font:700 26px Lexend,sans-serif;line-height:1.1}
+.kpis span{font-size:13px;color:var(--mut)}
+.pcells{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px}
+.pcell{aspect-ratio:1;border-radius:6px;background:var(--soft);display:grid;place-items:center}
+.pcell i{font-style:normal;font-size:11px;color:var(--mut)}
+.pcell.on{background:var(--acc)}.pcell.on i{color:#fff;font-weight:700}
+.ptab{width:100%;border-collapse:collapse;font-size:14px}
+.ptab th{text-align:left;font-weight:500;color:var(--mut);border-bottom:1.5px solid var(--line);padding:6px 6px}
+.ptab td{border-bottom:1px solid var(--line);padding:8px 6px;vertical-align:top}
+.ptab .num{text-align:right}.ptab .nw{white-space:nowrap}
+.ptab td.en{font-size:13px;color:var(--mut)}
+h2{font-size:24px;line-height:1.2;margin:0 0 6px}
+p{margin:6px 0}
+@media(prefers-reduced-motion:reduce){.inner,.bar i{transition:none}}
+@media(max-width:420px){.holes{gap:40px}.tab{font-size:13px;padding:8px 6px}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>윤서 영단어</h1>
+      </div>
+      <div class="daynav">
+        <button id="prev" aria-label="이전 Day">‹</button>
+        <span class="dayno" id="dayno">Day 1</span>
+        <button id="next" aria-label="다음 Day">›</button>
+      </div>
+    </div>
+    <div class="lv" id="lv"></div>
+    <div class="streak">
+      <div class="cells" id="cells" aria-label="최근 14일 학습 기록"></div>
+      <div class="snum" id="snum"></div>
+    </div>
+  </div>
+</header>
+<nav class="tabs" id="tabs"></nav>
+<p class="sync" id="sync" aria-live="polite"></p>
+<main><div class="stage" id="app"></div>
+<p class="note">학습 기록은 이 휴대폰에 저장돼요. 퀴즈가 끝나면 결과를 복사해서 아빠에게 보내 주세요.</p></main>
+<script>
+{
+const W_RAW=`achieve|[동] 성취하다, 달성하다|She worked hard to achieve her goal.|그녀는 목표를 이루려고 열심히 노력했다.
+advice|[명] 조언, 충고|My teacher gave me good advice.|선생님께서 내게 좋은 조언을 해 주셨다.
+allow|[동] 허락하다, 허용하다|My parents allowed me to go camping.|부모님은 내가 캠핑 가는 것을 허락하셨다.
+amazing|[형] 놀라운, 굉장한|The view from the mountain was amazing.|산에서 본 경치는 굉장했다.
+avoid|[동] 피하다, 막다|Avoid eating too much sugar.|설탕을 너무 많이 먹는 것을 피해라.
+borrow|[동] 빌리다|Can I borrow your pen?|네 펜 좀 빌려도 될까?
+careful|[형] 조심스러운, 주의 깊은|Be careful when you cross the street.|길을 건널 때 조심해라.
+challenge|[명] 도전, 어려운 일 [동] 도전하다|Learning a new language is a big challenge.|새 언어를 배우는 것은 큰 도전이다.
+choose|[동] 고르다, 선택하다|You can choose any book you like.|네가 좋아하는 아무 책이나 골라도 돼.
+collect|[동] 모으다, 수집하다|My brother collects stamps.|우리 형은 우표를 모은다.
+compare|[동] 비교하다|Compare your answers with your partner's.|짝의 답과 네 답을 비교해 봐라.
+culture|[명] 문화|Many foreigners are interested in Korean culture.|많은 외국인이 한국 문화에 관심이 있다.
+decide|[동] 결정하다, 결심하다|I decided to join the soccer club.|나는 축구부에 들어가기로 결정했다.
+delicious|[형] 맛있는|This kimchi stew is really delicious.|이 김치찌개는 정말 맛있다.
+disappear|[동] 사라지다|The cat disappeared behind the wall.|고양이가 담 뒤로 사라졌다.
+environment|[명] 환경|We must protect the environment.|우리는 환경을 보호해야 한다.
+especially|[부] 특히, 특별히|I like sports, especially soccer.|나는 운동, 특히 축구를 좋아한다.
+experience|[명] 경험 [동] 경험하다|Traveling abroad was a great experience.|해외여행은 멋진 경험이었다.
+explain|[동] 설명하다|Can you explain this math problem?|이 수학 문제 좀 설명해 줄래?
+famous|[형] 유명한|Paris is famous for the Eiffel Tower.|파리는 에펠탑으로 유명하다.
+favorite|[형] 가장 좋아하는 [명] 가장 좋아하는 것|My favorite subject is P.E.|내가 가장 좋아하는 과목은 체육이다.
+gather|[동] 모으다, 모이다|People gathered in the park.|사람들이 공원에 모였다.
+goal|[명] 목표; (축구) 골|My goal is to read 20 books this year.|내 목표는 올해 책 20권을 읽는 것이다.
+habit|[명] 습관, 버릇|Reading every day is a good habit.|매일 책을 읽는 것은 좋은 습관이다.
+helpful|[형] 도움이 되는, 유용한|Your advice was very helpful.|네 조언은 아주 도움이 되었다.
+imagine|[동] 상상하다|Imagine you are on a beach.|네가 해변에 있다고 상상해 봐.
+important|[형] 중요한|Sleep is important for your health.|잠은 건강에 중요하다.
+improve|[동] 향상시키다, 나아지다|I want to improve my English.|나는 영어 실력을 향상시키고 싶다.
+include|[동] 포함하다|The price includes breakfast.|그 가격에는 아침 식사가 포함되어 있다.
+information|[명] 정보|You can find information on the Internet.|인터넷에서 정보를 찾을 수 있다.
+interest|[명] 관심, 흥미 [동] 흥미를 끌다|He has a strong interest in music.|그는 음악에 큰 관심이 있다.
+invent|[동] 발명하다|Who invented the telephone?|누가 전화기를 발명했니?
+journey|[명] 여행, 여정|The journey to Jeju took two hours.|제주까지 가는 여정은 두 시간이 걸렸다.
+language|[명] 언어, 말|How many languages can you speak?|너는 몇 개 언어를 할 수 있니?
+local|[형] 지역의, 현지의|We visited a local market.|우리는 지역 시장을 방문했다.
+manage|[동] 관리하다; (어렵게) 해내다|She managed to finish the work on time.|그녀는 제시간에 그 일을 겨우 끝냈다.
+material|[명] 재료, 물질; 자료|Paper is a common material for crafts.|종이는 공예에 흔히 쓰이는 재료이다.
+medicine|[명] 약; 의학|Take this medicine after meals.|이 약은 식후에 먹어라.
+message|[명] 메시지, 전하는 말|I sent her a text message.|나는 그녀에게 문자 메시지를 보냈다.
+mistake|[명] 실수, 잘못|I made a mistake on the test.|나는 시험에서 실수를 했다.
+moment|[명] 순간, 잠깐|Please wait a moment.|잠시만 기다려 주세요.
+nature|[명] 자연; 본성|I love walking in nature.|나는 자연 속을 걷는 것을 좋아한다.
+necessary|[형] 필요한, 필수적인|Water is necessary for life.|물은 생명에 꼭 필요하다.
+opinion|[명] 의견, 생각|What is your opinion about this?|이것에 대한 네 의견은 뭐니?
+ordinary|[형] 평범한, 보통의|It was just an ordinary day.|그날은 그저 평범한 하루였다.
+patient|[형] 참을성 있는 [명] 환자|Be patient. The bus will come soon.|참고 기다려. 버스가 곧 올 거야.
+perfect|[형] 완벽한, 완전한|Nobody is perfect.|완벽한 사람은 없다.
+popular|[형] 인기 있는; 대중적인|This song is popular with teenagers.|이 노래는 십 대들에게 인기가 있다.
+possible|[형] 가능한|Is it possible to finish by noon?|정오까지 끝내는 것이 가능할까?
+prepare|[동] 준비하다|I'm preparing for the final exam.|나는 기말고사를 준비하고 있다.
+prevent|[동] 막다, 예방하다|Washing your hands prevents colds.|손을 씻으면 감기를 예방할 수 있다.
+protect|[동] 보호하다, 지키다|Sunscreen protects your skin.|자외선 차단제는 피부를 보호한다.
+proud|[형] 자랑스러운, 자부심을 느끼는|I'm proud of my team.|나는 우리 팀이 자랑스럽다.
+quiet|[형] 조용한|Please be quiet in the library.|도서관에서는 조용히 해 주세요.
+recycle|[동] 재활용하다|We recycle cans and bottles.|우리는 캔과 병을 재활용한다.
+reduce|[동] 줄이다, 감소시키다|We should reduce food waste.|우리는 음식물 쓰레기를 줄여야 한다.
+relax|[동] 긴장을 풀다, 쉬다|I relax by listening to music.|나는 음악을 들으며 쉰다.
+remember|[동] 기억하다|Do you remember her name?|너 그녀의 이름 기억하니?
+repeat|[동] 반복하다, 따라 말하다|Please repeat after me.|저를 따라 말해 보세요.
+respect|[동] 존경하다, 존중하다 [명] 존경|We should respect other people's opinions.|우리는 다른 사람의 의견을 존중해야 한다.
+result|[명] 결과|I'm happy with the test result.|나는 시험 결과에 만족한다.
+save|[동] 구하다; 저축하다; 아끼다|The firefighter saved the child.|소방관이 그 아이를 구했다.
+scared|[형] 겁먹은, 무서워하는|I was scared of the dark.|나는 어둠이 무서웠다.
+schedule|[명] 일정, 시간표|My schedule is full this week.|이번 주 내 일정은 꽉 찼다.
+secret|[명] 비밀 [형] 비밀의|Can you keep a secret?|비밀 지켜 줄 수 있니?
+serious|[형] 심각한; 진지한|Pollution is a serious problem.|오염은 심각한 문제이다.
+share|[동] 나누다, 공유하다|Let's share this pizza.|이 피자 나눠 먹자.
+similar|[형] 비슷한, 유사한|My brother and I have similar tastes.|형과 나는 취향이 비슷하다.
+solve|[동] 해결하다, (문제를) 풀다|Can you solve this puzzle?|이 퍼즐 풀 수 있니?
+special|[형] 특별한|Today is a special day for me.|오늘은 나에게 특별한 날이다.
+spend|[동] (돈을) 쓰다; (시간을) 보내다|I spend two hours a day on homework.|나는 하루에 두 시간을 숙제하는 데 쓴다.
+success|[명] 성공|Hard work is the key to success.|노력은 성공의 열쇠이다.
+suddenly|[부] 갑자기|Suddenly, it started to rain.|갑자기 비가 내리기 시작했다.
+support|[동] 지지하다, 응원하다 [명] 지원|My family always supports me.|우리 가족은 항상 나를 응원한다.
+surprise|[동] 놀라게 하다 [명] 놀라움|The news surprised everyone.|그 소식은 모두를 놀라게 했다.
+symbol|[명] 상징, 기호|The dove is a symbol of peace.|비둘기는 평화의 상징이다.
+tradition|[명] 전통|Eating rice cake soup on New Year's Day is a tradition.|설날에 떡국을 먹는 것은 전통이다.
+travel|[동] 여행하다 [명] 여행|I want to travel around the world.|나는 세계 여행을 하고 싶다.
+trust|[동] 믿다, 신뢰하다 [명] 신뢰|I trust my best friend.|나는 가장 친한 친구를 믿는다.
+understand|[동] 이해하다|I don't understand this sentence.|나는 이 문장을 이해하지 못하겠다.
+upset|[형] 속상한, 화난|She was upset about her grade.|그녀는 성적 때문에 속상했다.
+useful|[형] 유용한, 쓸모 있는|This app is useful for studying.|이 앱은 공부하는 데 유용하다.
+various|[형] 다양한, 여러 가지의|The store sells various kinds of fruit.|그 가게는 다양한 종류의 과일을 판다.
+volunteer|[명] 자원봉사자 [동] 자원봉사하다|I volunteer at the library on Saturdays.|나는 토요일마다 도서관에서 자원봉사를 한다.
+waste|[동] 낭비하다 [명] 낭비; 쓰레기|Don't waste your time.|시간을 낭비하지 마라.
+weather|[명] 날씨|The weather is nice today.|오늘 날씨가 좋다.
+wonder|[동] 궁금해하다 [명] 경이, 놀라움|I wonder why the sky is blue.|나는 하늘이 왜 파란지 궁금하다.
+worry|[동] 걱정하다 [명] 걱정|Don't worry about the test.|시험 걱정하지 마.
+abroad|[부] 해외로, 해외에|My cousin studies abroad.|내 사촌은 해외에서 공부한다.
+accept|[동] 받아들이다, 수락하다|She accepted my invitation.|그녀는 내 초대를 받아들였다.
+accident|[명] 사고; 우연|There was a car accident this morning.|오늘 아침에 교통사고가 있었다.
+activity|[명] 활동|Hiking is a fun outdoor activity.|등산은 재미있는 야외 활동이다.
+actually|[부] 실제로, 사실은|Actually, I've never been to Busan.|사실 나는 부산에 가 본 적이 없다.
+add|[동] 더하다, 추가하다|Add some salt to the soup.|수프에 소금을 조금 넣어라.
+adult|[명] 어른, 성인 [형] 성인의|Children must come with an adult.|어린이는 어른과 함께 와야 한다.
+adventure|[명] 모험|The movie is about a great adventure.|그 영화는 대단한 모험에 관한 것이다.
+amount|[명] 양, 액수|Drink a large amount of water.|물을 많이 마셔라.
+ancient|[형] 고대의, 아주 오래된|We learned about ancient Egypt.|우리는 고대 이집트에 대해 배웠다.
+anxious|[형] 불안한, 걱정하는|I felt anxious before the speech.|나는 발표 전에 불안했다.
+appear|[동] 나타나다; ~인 것 같다|A rainbow appeared after the rain.|비가 그친 뒤 무지개가 나타났다.
+area|[명] 지역, 구역; 면적|This area is famous for apples.|이 지역은 사과로 유명하다.
+arrive|[동] 도착하다|We arrived at the station at nine.|우리는 9시에 역에 도착했다.
+attend|[동] 참석하다; (학교에) 다니다|I attended my cousin's wedding.|나는 사촌의 결혼식에 참석했다.
+audience|[명] 청중, 관객|The audience clapped loudly.|관객들이 크게 박수를 쳤다.
+author|[명] 작가, 저자|Who is the author of this book?|이 책의 작가는 누구니?
+available|[형] 이용할 수 있는; 시간이 있는|Is this seat available?|이 자리 비어 있나요?
+average|[형] 평균의, 보통의 [명] 평균|My average score went up.|내 평균 점수가 올랐다.
+award|[명] 상 [동] (상을) 주다|She won an award for her drawing.|그녀는 그림으로 상을 받았다.
+balance|[명] 균형 [동] 균형을 잡다|It's hard to keep my balance on ice.|얼음 위에서 균형을 잡기는 어렵다.
+basic|[형] 기본적인, 기초의|Learn the basic rules first.|먼저 기본 규칙을 배워라.
+behave|[동] 행동하다, 처신하다|Please behave well in class.|수업 시간에 바르게 행동하세요.
+believe|[동] 믿다|I can't believe it!|믿을 수가 없어!
+benefit|[명] 이익, 혜택 [동] 이익을 얻다|Exercise has many benefits.|운동에는 많은 이점이 있다.
+brave|[형] 용감한|The brave boy saved his friend.|그 용감한 소년은 친구를 구했다.
+breathe|[동] 숨 쉬다, 호흡하다|Breathe in deeply.|숨을 깊이 들이마셔라.
+broadcast|[동] 방송하다 [명] 방송|The game will be broadcast live.|그 경기는 생방송될 것이다.
+build|[동] 짓다, 세우다; 쌓다|They built a new library.|그들은 새 도서관을 지었다.
+calm|[형] 침착한, 차분한 [동] 진정시키다|Stay calm and listen.|침착하게 들어라.
+celebrate|[동] 축하하다, 기념하다|We celebrated Mom's birthday.|우리는 엄마 생신을 축하했다.
+century|[명] 세기, 100년|This temple was built in the 8th century.|이 절은 8세기에 지어졌다.
+chance|[명] 기회; 가능성|This is a good chance to practice.|이것은 연습할 좋은 기회이다.
+character|[명] 등장인물; 성격; 문자|Who is your favorite character?|네가 가장 좋아하는 등장인물은 누구니?
+cheer|[동] 응원하다, 환호하다 [명] 환호|We cheered for our team.|우리는 우리 팀을 응원했다.
+citizen|[명] 시민, 국민|Every citizen has the right to vote.|모든 시민은 투표할 권리가 있다.
+climate|[명] 기후|Climate change is a global problem.|기후 변화는 세계적인 문제이다.
+communicate|[동] 의사소통하다, 연락하다|We communicate by email.|우리는 이메일로 연락한다.
+community|[명] 지역 사회, 공동체|He helps people in his community.|그는 자기 지역 사회 사람들을 돕는다.
+company|[명] 회사; 함께 있음|My dad works for a big company.|우리 아빠는 큰 회사에 다니신다.
+complete|[동] 완성하다, 끝내다 [형] 완전한|Complete the sentences below.|아래 문장을 완성하시오.
+condition|[명] 상태; 조건|The car is in good condition.|그 차는 상태가 좋다.
+contest|[명] 대회, 경연|I entered a speech contest.|나는 말하기 대회에 나갔다.
+continue|[동] 계속하다, 계속되다|The rain continued all day.|비가 하루 종일 계속되었다.
+control|[동] 통제하다, 조절하다 [명] 통제|Try to control your anger.|화를 조절하도록 노력해라.
+conversation|[명] 대화|We had a long conversation.|우리는 긴 대화를 나눴다.
+create|[동] 창조하다, 만들어 내다|She created a new game.|그녀는 새 게임을 만들었다.
+creative|[형] 창의적인, 창조적인|He has many creative ideas.|그는 창의적인 아이디어가 많다.
+curious|[형] 호기심 많은, 궁금한|Babies are curious about everything.|아기들은 모든 것에 호기심이 많다.
+customer|[명] 손님, 고객|The shop has many customers.|그 가게에는 손님이 많다.
+danger|[명] 위험|Those animals are in danger.|그 동물들은 위험에 처해 있다.
+daily|[형] 매일의, 일상의 [부] 매일|Exercise is part of my daily life.|운동은 내 일상생활의 일부이다.
+damage|[명] 피해, 손상 [동] 손상을 주다|The storm caused a lot of damage.|폭풍은 많은 피해를 일으켰다.
+decorate|[동] 장식하다, 꾸미다|We decorated the classroom.|우리는 교실을 꾸몄다.
+degree|[명] (온도·각도) 도; 정도; 학위|It's 30 degrees outside.|바깥 기온이 30도이다.
+deliver|[동] 배달하다, 전달하다|They deliver pizza until midnight.|그들은 자정까지 피자를 배달한다.
+depend|[동] 의존하다; ~에 달려 있다|It depends on the weather.|그건 날씨에 달려 있다.
+describe|[동] 묘사하다, 설명하다|Describe your best friend.|가장 친한 친구를 묘사해 보아라.
+design|[동] 디자인하다, 설계하다 [명] 디자인|She designed her own T-shirt.|그녀는 자기 티셔츠를 직접 디자인했다.
+destroy|[동] 파괴하다|The fire destroyed the forest.|화재가 숲을 파괴했다.
+develop|[동] 발달시키다, 개발하다|Reading develops your thinking.|독서는 사고력을 발달시킨다.
+difference|[명] 차이, 다름|What's the difference between them?|그것들 사이의 차이가 뭐니?
+difficult|[형] 어려운, 힘든|This question is too difficult.|이 문제는 너무 어렵다.
+direction|[명] 방향; (복수) 지시, 길 안내|Which direction is the station?|역은 어느 방향이니?
+discover|[동] 발견하다, 알아내다|Scientists discovered a new star.|과학자들이 새로운 별을 발견했다.
+discuss|[동] 토론하다, 논의하다|Let's discuss the plan.|그 계획에 대해 논의해 보자.
+disease|[명] 질병, 병|This disease is easy to prevent.|이 병은 예방하기 쉽다.
+donate|[동] 기부하다, 기증하다|I donated my old books.|나는 내 헌책들을 기부했다.
+drop|[동] 떨어뜨리다, 떨어지다 [명] 방울|Don't drop the glass!|유리잔 떨어뜨리지 마!
+during|[전] ~ 동안, ~ 중에|I fell asleep during the movie.|나는 영화 보는 동안 잠들었다.
+effect|[명] 효과, 영향, 결과|The medicine had a good effect.|그 약은 효과가 좋았다.
+effort|[명] 노력, 수고|Thank you for your effort.|노력해 줘서 고마워.
+electricity|[명] 전기|Turn off the lights to save electricity.|전기를 아끼기 위해 불을 꺼라.
+emotion|[명] 감정|It's okay to show your emotions.|감정을 드러내도 괜찮다.
+energy|[명] 에너지, 기운|Kids have so much energy.|아이들은 기운이 넘친다.
+enough|[형] 충분한 [부] 충분히|Do we have enough time?|우리 시간 충분하니?
+enter|[동] 들어가다; 입학하다; 참가하다|Knock before you enter.|들어가기 전에 노크해라.
+equal|[형] 같은, 동등한, 평등한|All people are equal.|모든 사람은 평등하다.
+event|[명] 행사; 사건|The school event starts at ten.|학교 행사는 10시에 시작한다.
+exactly|[부] 정확히, 꼭|That's exactly what I wanted.|그게 바로 내가 원하던 거야.
+example|[명] 예, 보기, 본보기|Can you give me an example?|예를 하나 들어 줄래?
+excellent|[형] 훌륭한, 탁월한|You did an excellent job.|정말 훌륭하게 해냈어.
+exercise|[동] 운동하다 [명] 운동; 연습 문제|I exercise every morning.|나는 매일 아침 운동한다.
+expect|[동] 기대하다, 예상하다|I didn't expect to win.|나는 이길 거라고 예상하지 못했다.
+expensive|[형] 비싼|This phone is too expensive.|이 휴대폰은 너무 비싸다.
+express|[동] 표현하다 [형] 급행의|Express your feelings in words.|네 감정을 말로 표현해 봐.
+fair|[형] 공정한, 공평한 [명] 박람회|That's not fair!|그건 불공평해!
+fail|[동] 실패하다; (시험에) 떨어지다|Don't be afraid to fail.|실패를 두려워하지 마라.
+fear|[명] 두려움, 공포 [동] 두려워하다|He has a fear of heights.|그는 높은 곳을 무서워한다.
+festival|[명] 축제|The school festival is next Friday.|학교 축제는 다음 주 금요일이다.
+field|[명] 들판, 경기장; 분야|The kids played soccer in the field.|아이들이 운동장에서 축구를 했다.
+final|[형] 마지막의, 최종의 [명] 결승전|This is the final question.|이것이 마지막 문제이다.
+flavor|[명] 맛, 풍미|What flavor of ice cream do you want?|어떤 맛 아이스크림을 원하니?
+follow|[동] 따라가다, 따르다|Follow me, please.|저를 따라오세요.
+foreign|[형] 외국의|Learning a foreign language is fun.|외국어를 배우는 것은 재미있다.
+forget|[동] 잊다, 깜빡하다|Don't forget your homework.|숙제 잊지 마라.
+form|[명] 형태, 모양; 양식 [동] 형성하다|Water can take the form of ice.|물은 얼음의 형태가 될 수 있다.
+freedom|[명] 자유|Everyone wants freedom.|누구나 자유를 원한다.
+friendly|[형] 친절한, 다정한|The people here are very friendly.|이곳 사람들은 아주 친절하다.
+future|[명] 미래 [형] 미래의|What do you want to be in the future?|너는 미래에 무엇이 되고 싶니?
+generation|[명] 세대|The story was passed down for generations.|그 이야기는 여러 세대에 걸쳐 전해졌다.
+gift|[명] 선물; 재능|She has a gift for music.|그녀는 음악에 재능이 있다.
+government|[명] 정부|The government made a new law.|정부가 새 법을 만들었다.
+grade|[명] 성적, 등급; 학년|I got a good grade in science.|나는 과학에서 좋은 성적을 받았다.
+guess|[동] 추측하다, 짐작하다 [명] 추측|Guess what I have in my hand.|내 손에 뭐가 있는지 맞혀 봐.
+healthy|[형] 건강한; 건강에 좋은|Eat healthy food.|건강에 좋은 음식을 먹어라.
+heavy|[형] 무거운; (양이) 많은|This box is too heavy to lift.|이 상자는 너무 무거워서 들 수 없다.
+hide|[동] 숨다, 숨기다|The kids hid behind the door.|아이들이 문 뒤에 숨었다.
+history|[명] 역사|I'm interested in Korean history.|나는 한국사에 관심이 있다.
+honest|[형] 정직한, 솔직한|Please be honest with me.|나에게 솔직하게 말해 줘.
+hope|[동] 희망하다, 바라다 [명] 희망|I hope you feel better soon.|네가 곧 낫기를 바라.
+human|[명] 인간, 사람 [형] 인간의|Humans need water to live.|인간은 살기 위해 물이 필요하다.
+hurt|[동] 다치게 하다, 아프다 [형] 다친|I hurt my leg playing soccer.|나는 축구를 하다가 다리를 다쳤다.
+idea|[명] 생각, 아이디어|That's a great idea!|그거 좋은 생각이다!
+impossible|[형] 불가능한|Nothing is impossible.|불가능한 것은 없다.
+increase|[동] 증가하다, 늘리다 [명] 증가|The number of students increased.|학생 수가 늘었다.
+instead|[부] 대신에|Let's walk instead.|대신 걸어가자.
+introduce|[동] 소개하다; 도입하다|Let me introduce myself.|제 소개를 하겠습니다.
+invite|[동] 초대하다|She invited me to her party.|그녀는 나를 자기 파티에 초대했다.
+island|[명] 섬|Jeju is a beautiful island.|제주는 아름다운 섬이다.
+judge|[동] 판단하다, 심사하다 [명] 판사; 심사위원|Don't judge people by their looks.|겉모습으로 사람을 판단하지 마라.
+kind|[형] 친절한 [명] 종류|What kind of music do you like?|너는 어떤 종류의 음악을 좋아하니?
+knowledge|[명] 지식, 앎|Books give us knowledge.|책은 우리에게 지식을 준다.
+lead|[동] 이끌다, 안내하다; (길이) 이어지다|She leads the school band.|그녀는 학교 밴드를 이끈다.
+lend|[동] 빌려주다|Can you lend me your eraser?|지우개 좀 빌려줄래?
+limit|[명] 한계, 제한 [동] 제한하다|There is a time limit of 30 minutes.|30분의 시간제한이 있다.
+machine|[명] 기계|This machine makes coffee.|이 기계는 커피를 만든다.
+main|[형] 주된, 주요한|What is the main idea of this text?|이 글의 주제는 무엇인가?
+meal|[명] 식사, 끼니|Don't skip meals.|끼니를 거르지 마라.
+memory|[명] 기억(력); 추억|I have good memories of that trip.|나는 그 여행에 대한 좋은 추억이 있다.
+method|[명] 방법, 방식|This is a good method for learning words.|이것은 단어를 외우는 좋은 방법이다.
+mind|[명] 마음, 정신 [동] 꺼리다|Do you mind if I open the window?|창문을 열어도 될까요?
+nervous|[형] 긴장한, 불안해하는|I get nervous before exams.|나는 시험 전에 긴장한다.
+noise|[명] 소음, 시끄러운 소리|Stop making noise!|떠들지 마!
+object|[명] 물건, 물체; 목적|There is a strange object in the sky.|하늘에 이상한 물체가 있다.
+offer|[동] 제안하다, 제공하다 [명] 제안|He offered me a cup of tea.|그는 나에게 차 한 잔을 권했다.
+origin|[명] 기원, 유래; 출신|What is the origin of this word?|이 단어의 유래는 무엇이니?
+pain|[명] 고통, 통증|I have a pain in my back.|나는 등이 아프다.
+peace|[명] 평화; 평온|We hope for world peace.|우리는 세계 평화를 바란다.
+plant|[동] (식물을) 심다 [명] 식물; 공장|We planted trees on Arbor Day.|우리는 식목일에 나무를 심었다.
+pollution|[명] 오염, 공해|Air pollution is bad for our health.|대기 오염은 건강에 해롭다.
+positive|[형] 긍정적인; 확신하는|Try to think positive thoughts.|긍정적으로 생각하려고 노력해라.
+practice|[동] 연습하다 [명] 연습; 실천|I practice the piano every day.|나는 매일 피아노를 연습한다.
+present|[명] 선물; 현재 [형] 현재의; 출석한|I got a present from my uncle.|나는 삼촌께 선물을 받았다.
+pressure|[명] 압력, 압박|I feel a lot of pressure before tests.|나는 시험 전에 압박감을 많이 느낀다.
+produce|[동] 생산하다, 만들어 내다|This farm produces rice.|이 농장은 쌀을 생산한다.
+promise|[동] 약속하다 [명] 약속|I promise to come back early.|일찍 돌아오겠다고 약속할게.
+provide|[동] 제공하다, 주다|The school provides free lunch.|학교는 무료 점심을 제공한다.
+purpose|[명] 목적, 의도|What is the purpose of your visit?|방문 목적이 무엇입니까?
+raise|[동] 들어 올리다; 기르다; (돈을) 모으다|Raise your hand if you know the answer.|답을 알면 손을 들어라.
+reason|[명] 이유, 까닭|What's the reason for being late?|늦은 이유가 뭐니?
+recommend|[동] 추천하다, 권하다|Can you recommend a good book?|좋은 책 한 권 추천해 줄래?`;
+const I_RAW=`be good at|~을 잘하다|She is good at drawing.|그녀는 그림을 잘 그린다.
+be interested in|~에 관심이 있다|I am interested in science.|나는 과학에 관심이 있다.
+look forward to|~을 고대하다|I look forward to the trip.|나는 그 여행을 고대한다.
+take care of|~을 돌보다|He takes care of his dog.|그는 자기 개를 돌본다.
+be proud of|~을 자랑스러워하다|We are proud of you.|우리는 네가 자랑스럽다.
+give up|포기하다|Don't give up your dream.|꿈을 포기하지 마.
+find out|알아내다|Let's find out the answer.|답을 알아내 보자.
+put on|(옷 등을) 입다|Put on your jacket.|재킷을 입어라.
+take off|벗다; 이륙하다|Take off your shoes here.|여기서 신발을 벗어라.
+turn on|(전원을) 켜다|Turn on the light, please.|불 좀 켜 줘.
+turn off|(전원을) 끄다|Turn off your phone in class.|수업 중에는 휴대폰을 꺼라.
+look for|~을 찾다|I'm looking for my key.|나는 열쇠를 찾고 있다.
+look after|~을 돌보다|Can you look after my cat?|내 고양이 좀 돌봐 줄래?
+get along with|~와 잘 지내다|I get along with my classmates.|나는 반 친구들과 잘 지낸다.
+be full of|~으로 가득 차다|The box is full of books.|상자가 책으로 가득하다.
+be afraid of|~을 두려워하다|She is afraid of dogs.|그녀는 개를 무서워한다.
+be famous for|~으로 유명하다|Jeonju is famous for bibimbap.|전주는 비빔밥으로 유명하다.
+thanks to|~ 덕분에|Thanks to you, I passed the test.|네 덕분에 시험에 통과했다.
+because of|~ 때문에|We stayed home because of the rain.|비 때문에 우리는 집에 있었다.
+in front of|~ 앞에|Meet me in front of the school.|학교 앞에서 만나자.
+at last|마침내|At last, we found the way.|마침내 우리는 길을 찾았다.
+for example|예를 들어|I like fruit, for example, apples.|나는 과일, 예를 들어 사과를 좋아한다.
+a lot of|많은|She has a lot of friends.|그녀는 친구가 많다.
+each other|서로|They help each other.|그들은 서로 돕는다.
+be able to|~할 수 있다|I will be able to swim soon.|나는 곧 수영할 수 있을 것이다.
+be going to|~할 예정이다|I'm going to visit Busan.|나는 부산을 방문할 예정이다.
+have to|~해야 한다|You have to wear a helmet.|너는 헬멧을 써야 한다.
+used to|(예전에) ~하곤 했다|I used to play soccer every day.|나는 예전에 매일 축구를 하곤 했다.
+try to|~하려고 노력하다|I try to read every night.|나는 매일 밤 책을 읽으려고 노력한다.
+decide to|~하기로 결정하다|He decided to study abroad.|그는 유학하기로 결정했다.
+be ready to|~할 준비가 되다|Are you ready to start?|시작할 준비 됐니?
+too ~ to ...|너무 ~해서 …할 수 없다|It's too hot to run.|너무 더워서 달릴 수 없다.
+so ~ that ...|너무 ~해서 …하다|I was so tired that I slept early.|나는 너무 피곤해서 일찍 잤다.
+not only A but also B|A뿐만 아니라 B도|She is not only smart but also kind.|그녀는 똑똑할 뿐만 아니라 친절하다.
+both A and B|A와 B 둘 다|Both Tom and Jim like pizza.|톰과 짐 둘 다 피자를 좋아한다.
+either A or B|A 또는 B 둘 중 하나|You can have either tea or juice.|차나 주스 중 하나를 마실 수 있다.
+as soon as|~하자마자|Call me as soon as you arrive.|도착하자마자 전화해.
+instead of|~ 대신에|Drink water instead of soda.|탄산음료 대신 물을 마셔라.
+come up with|(생각을) 떠올리다|She came up with a great idea.|그녀는 좋은 아이디어를 떠올렸다.
+run out of|~이 다 떨어지다|We ran out of milk.|우리는 우유가 다 떨어졌다.
+make a mistake|실수하다|Everyone makes mistakes.|누구나 실수를 한다.
+make friends with|~와 친구가 되다|I made friends with Minho.|나는 민호와 친구가 되었다.
+pay attention to|~에 주의를 기울이다|Pay attention to the teacher.|선생님 말씀에 집중해라.
+take part in|~에 참가하다|I took part in the contest.|나는 대회에 참가했다.
+depend on|~에 의존하다|Plants depend on sunlight.|식물은 햇빛에 의존한다.
+be different from|~와 다르다|My style is different from yours.|내 스타일은 너와 다르다.
+be similar to|~와 비슷하다|Your bag is similar to mine.|네 가방은 내 것과 비슷하다.
+be made of|~으로 만들어지다|This desk is made of wood.|이 책상은 나무로 만들어졌다.
+be worried about|~을 걱정하다|I'm worried about the test.|나는 시험이 걱정된다.
+be late for|~에 늦다|Don't be late for school.|학교에 늦지 마라.
+get up|일어나다|I get up at seven.|나는 7시에 일어난다.
+wake up|(잠에서) 깨다|I woke up early today.|나는 오늘 일찍 깼다.
+hurry up|서두르다|Hurry up, or we'll be late.|서둘러, 안 그러면 늦을 거야.
+grow up|자라다|I grew up in Seoul.|나는 서울에서 자랐다.
+pick up|줍다; 데리러 가다|Please pick up the trash.|쓰레기를 주워 주세요.
+throw away|버리다|Don't throw away plastic bottles.|플라스틱 병을 함부로 버리지 마라.
+set up|설치하다, 세우다|Let's set up the tent.|텐트를 치자.
+show up|나타나다|He didn't show up at the party.|그는 파티에 나타나지 않았다.
+stay up late|늦게까지 깨어 있다|Don't stay up late tonight.|오늘 밤 늦게까지 깨어 있지 마라.
+cheer up|기운을 내다|Cheer up! You can do it.|힘내! 넌 할 수 있어.
+calm down|진정하다|Calm down and take a breath.|진정하고 숨을 쉬어.
+write down|적다, 기록하다|Write down the new words.|새 단어를 적어라.
+slow down|속도를 늦추다|Slow down near the school.|학교 근처에서는 속도를 줄여라.
+fill out|(서류를) 작성하다|Fill out this form, please.|이 양식을 작성해 주세요.
+hand in|제출하다|Hand in your homework by Friday.|금요일까지 숙제를 제출해라.
+believe in|~을 믿다|I believe in myself.|나는 나 자신을 믿는다.
+laugh at|~을 비웃다|Don't laugh at others.|다른 사람을 비웃지 마라.
+be good for|~에 좋다|Vegetables are good for you.|채소는 몸에 좋다.
+be known as|~으로 알려지다|He is known as a kind man.|그는 친절한 사람으로 알려져 있다.
+be covered with|~으로 덮여 있다|The hill is covered with snow.|언덕이 눈으로 덮여 있다.
+be tired of|~에 싫증 나다|I'm tired of fast food.|나는 패스트푸드에 질렸다.
+at first|처음에는|At first, I was nervous.|처음에는 긴장했다.
+for a while|잠시 동안|Let's rest for a while.|잠시 쉬자.
+by the way|그런데|By the way, where is Mina?|그런데 미나는 어디 있니?
+on time|정각에, 제시간에|The bus came on time.|버스가 제시간에 왔다.
+in time|시간에 맞춰|We arrived in time for dinner.|우리는 저녁 시간에 맞춰 도착했다.
+one day|어느 날|One day, a letter arrived.|어느 날 편지 한 통이 도착했다.
+these days|요즘|These days, I read a lot.|요즘 나는 책을 많이 읽는다.
+all over the world|전 세계에|K-pop is loved all over the world.|케이팝은 전 세계에서 사랑받는다.
+more and more|점점 더|More and more people ride bikes.|점점 더 많은 사람들이 자전거를 탄다.`;
+
+const parseW=s=>s.trim().split('\n').map(l=>{const[a,b,c,d]=l.split('|');return{t:'w',en:a.trim(),ko:b.trim(),ex:(c||'').trim(),exko:(d||'').trim()}});
+const parseI=s=>s.trim().split('\n').map(l=>{const[a,b,c,d]=l.split('|');return{t:'i',en:a.trim(),ko:b.trim(),ex:c.trim(),exko:d.trim()}});
+const LEVELS=[
+  {id:'m2',name:'중2 필수',words:parseW(W_RAW),idioms:parseI(I_RAW),wpd:12,ipd:4},
+  {id:'m3',name:'중학 종합',soon:true},
+  {id:'h1',name:'고등 기초',soon:true}
+];
+const NAME='윤서';
+const KEY='yunseo-vocab-v1';
+let st=null;
+try{st=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!st||!st.prog)st={level:'m2',prog:{},dates:[]};
+const SB='https://kiutnxlmdjrqmlloorsi.supabase.co',SBK='sb_publishable_O8gjoNNrTwU0npABKHC3zw_Cs4wqYOT';
+let TOKEN=new URLSearchParams(location.search).get('t')||'';
+try{if(TOKEN)localStorage.setItem('vocab-token-yunseo',TOKEN);else TOKEN=localStorage.getItem('vocab-token-yunseo')||''}catch(e){}
+const rpc=async(fn,args)=>{const r=await fetch(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SBK,'Content-Type':'application/json'},body:JSON.stringify(args),cache:'no-store'});if(!r.ok)throw new Error('rpc '+r.status);const t=await r.text();return t?JSON.parse(t):null};
+let DB=TOKEN?true:null,OWNER=false,REMOTE=null,remoteState='wait',writing=false,again2=false;
+const pushRemote=async()=>{if(!TOKEN)return;if(writing){again2=true;return}writing=true;
+  try{let meta=null;try{const l=L();meta={name:NAME,level:l.name,total:total(l)}}catch(e){}
+    await rpc('vocab_put',{p_token:TOKEN,p_state:JSON.parse(JSON.stringify(st)),p_updated:st.updated||Date.now(),p_meta:meta});remoteState='ok'}catch(e){remoteState='fail'}
+  writing=false;renderSync();if(again2){again2=false;pushRemote()}};
+const save=()=>{st.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}pushRemote()};
+const streakOf=dates=>{const set=new Set(dates||[]);let n=0;const d=new Date();if(!set.has(ymd(d)))d.setDate(d.getDate()-1);while(set.has(ymd(d))){n++;d.setDate(d.getDate()-1)}return n};
+const ymd=d=>{const z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())};
+const today=ymd(new Date());
+const tomorrow=()=>{const d=new Date();d.setDate(d.getDate()+1);return ymd(d)};
+const L=()=>LEVELS.find(l=>l.id===st.level&&!l.soon)||LEVELS[0];
+const P=()=>{const id=L().id;return st.prog[id]||(st.prog[id]={day:1,done:{},wrong:[],nextOn:'',last:null})};
+const total=l=>Math.ceil(l.words.length/l.wpd);
+const dayW=(l,d)=>l.words.slice((d-1)*l.wpd,d*l.wpd);
+const dayI=(l,d)=>l.idioms.slice((d-1)*l.ipd,d*l.ipd);
+const revItems=(l,d)=>{let r=[];if(d>1)r=r.concat(dayW(l,d-1),dayI(l,d-1));[3,7].forEach(k=>{if(d-k>=1)r=r.concat(dayW(l,d-k))});return r};
+const newItems=(l,d)=>dayW(l,d).concat(dayI(l,d));
+const writable=x=>!/~|\.\.\.|\bA\b|\bB\b/.test(x.en);
+const writeItems=(l,d)=>newItems(l,d).filter(writable);
+const findItem=en=>{const l=L();return l.words.find(x=>x.en===en)||l.idioms.find(x=>x.en===en)};
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s).toLowerCase().replace(/[’']/g,"'").replace(/\s+/g,' ').trim();
+const addWrong=en=>{const p=P();if(!p.wrong.includes(en))p.wrong.push(en);save()};
+const SPK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
+const canSpeak='speechSynthesis' in window;
+let VOICE=null;
+const BADV=/compact|eloquence|grandma|grandpa|bad news|bells|bubbles|boing|cellos|jester|organ|trinoids|whisper|wobble|zarvox|albert|fred|junior|ralph|kathy|superstar|bahh|good news|hysterical|pipe|deranged/i;
+const pickVoice=()=>{try{const vs=speechSynthesis.getVoices().filter(v=>/^en[-_]/i.test(v.lang)&&!BADV.test(v.name));if(!vs.length)return;
+  const sc=v=>{const n=v.name;let s=0;if(/en[-_]US/i.test(v.lang))s+=3;else if(/en[-_](GB|AU|CA)/i.test(v.lang))s+=2;if(/natural|neural|online|enhanced|premium|siri/i.test(n))s+=6;if(/google/i.test(n))s+=5;if(/samantha|ava|allison|aria|jenny|guy|zira|daniel|karen|serena|evan|nathan/i.test(n))s+=2;if(v.localService===false)s+=1;return s};
+  VOICE=vs.sort((a,b)=>sc(b)-sc(a))[0]}catch(e){}};
+if(canSpeak){pickVoice();try{speechSynthesis.addEventListener('voiceschanged',pickVoice)}catch(e){}}
+const speak=t=>{try{speechSynthesis.cancel();if(!VOICE)pickVoice();const u=new SpeechSynthesisUtterance(t.replace(/~|\.\.\./g,' ').replace(/\s+/g,' ').trim());if(VOICE){u.voice=VOICE;u.lang=VOICE.lang}else u.lang='en-US';u.rate=.85;u.pitch=1;speechSynthesis.speak(u)}catch(e){}};
+const koHTML=s=>esc(s).replace(/\[(.+?)\]/g,'<span class="pos">$1</span>');
+
+const $=id=>document.getElementById(id);
+let S={view:'',deck:[],i:0,flip:false,again:new Set(),quiz:[],qi:0,res:[],ans:null};
+
+const startDeck=(view,items)=>{S.view=view;S.deck=items.slice();S.i=0;S.flip=false;S.again=new Set();render()};
+const startQuiz=()=>{S.view='quiz';S.quiz=buildQuiz();S.qi=0;S.res=[];S.ans=null;render()};
+const begin=()=>{const l=L(),p=P();if(p.nextOn&&p.nextOn>today){S.view='rest';render();return}
+  const r=revItems(l,p.day);if(r.length)startDeck('review',r);else startDeck('new',newItems(l,p.day))};
+
+const buildQuiz=()=>{const l=L(),d=P().day;const nw=shuffle(dayW(l,d)),ni=shuffle(dayI(l,d));
+  const rv=shuffle(revItems(l,d).filter(x=>x.t==='w'));const qs=[];
+  nw.slice(0,4).forEach(x=>qs.push({k:'choice',x}));
+  nw.slice(4,8).forEach(x=>qs.push({k:'type',x}));
+  ni.slice(0,2).forEach(x=>qs.push({k:'idiom',x}));
+  (rv.length?rv:nw.slice(8)).slice(0,2).forEach(x=>qs.push({k:'choice',x}));
+  qs.forEach(q=>{
+    if(q.k==='choice')q.opts=shuffle([q.x.ko].concat(shuffle(l.words.filter(w=>w.ko!==q.x.ko)).slice(0,3).map(w=>w.ko)));
+    if(q.k==='idiom')q.opts=shuffle([q.x.en].concat(shuffle(l.idioms.filter(w=>w.en!==q.x.en)).slice(0,3).map(w=>w.en)));
+  });
+  return shuffle(qs)};
+
+const renderTop=()=>{const l=L(),p=P(),T=total(l);
+  $('lv').innerHTML=LEVELS.map(x=>`<button class="chip${x.id===l.id?' on':''}${x.soon?' soon':''}" data-lv="${x.id}">${esc(x.name)}${x.soon?' · 준비 중':''}</button>`).join('');
+  $('dayno').innerHTML=`Day ${p.day} <small>/ ${T}</small>`;
+  $('prev').disabled=p.day<=1;$('next').disabled=p.day>=T;
+  const set=new Set(st.dates);const cells=[];
+  for(let k=13;k>=0;k--){const d=new Date();d.setDate(d.getDate()-k);const s=ymd(d);cells.push(`<span class="cell${set.has(s)?' on':''}${k===0?' today':''}" title="${s}"></span>`)}
+  $('cells').innerHTML=cells.join('');
+  $('snum').innerHTML=`연속 <b>${streakOf(st.dates)}</b>일`;
+  const r=revItems(l,p.day).length,nn=newItems(l,p.day).length;
+  const tabs=[['review','복습',r],['new','새 단어',nn],['write','쓰기',writeItems(l,p.day).length],['quiz','퀴즈',''],['wrong','오답노트',p.wrong.length]];if(OWNER)tabs.push(['parent','아빠 확인','']);
+  const cur=S.view==='wrongdeck'?'wrong':S.view==='result'?'quiz':S.view;renderSync();
+  $('tabs').innerHTML=tabs.filter(t=>t[0]!=='review'||r).map(t=>`<button class="tab${cur===t[0]?' on':''}" data-tab="${t[0]}">${t[1]}<span class="n">${t[2]}</span></button>`).join('');
+};
+
+const cardHTML=(x,label)=>{const back=`<div class="mean">${koHTML(x.ko)}</div>${x.ex?`<div class="ex"><div class="en">${esc(x.ex)}</div><div>${esc(x.exko)}</div></div>`:''}`;
+  return `<div class="card${S.flip?' on':''}" id="card" role="button" tabindex="0" aria-label="카드 뒤집기"><div class="inner">
+  <div class="face"><div class="holes"><span></span><span></span></div><span class="kind">${label}</span>${canSpeak?`<button class="spk" id="spk" aria-label="발음 듣기">${SPK}</button>`:''}<div class="word en">${esc(x.en)}</div><span class="tap">눌러서 뜻 보기</span></div>
+  <div class="face back"><div class="holes"><span></span><span></span></div><span class="kind">${label}</span>${canSpeak&&x.ex?`<button class="spk" data-say="ex" aria-label="예문 듣기">${SPK}</button>`:''}${back}</div>
+  </div></div>`};
+
+const deckView=()=>{const n=S.deck.length;const names={review:'복습',new:'새 단어',wrongdeck:'오답 복습'};
+  if(S.i>=n){let msg,btn;
+    if(S.view==='review'){msg='복습 끝! 이제 오늘의 새 단어예요.';btn='<button class="btn pri wide" data-go="new">새 단어 시작</button>'}
+    else if(S.view==='new'){msg='새 단어 다 봤어요. 이제 직접 써 볼까요?';btn='<button class="btn acc wide" data-go="write">쓰기 연습 시작</button>'}
+    else{msg=P().wrong.length?`아직 오답노트에 ${P().wrong.length}개 남았어요.`:'오답노트를 모두 비웠어요!';btn='<button class="btn pri wide" data-go="wrong">오답노트로</button>'}
+    return `<div class="panel"><h2>${msg}</h2><p class="q">"다시 볼래요"를 누른 단어는 오답노트에 들어가요.</p><div class="acts">${btn}<button class="btn wide" data-go="again">이 카드 한 번 더 보기</button></div></div>`}
+  const x=S.deck[S.i];
+  return `<div class="meta"><span>${names[S.view]} · ${x.t==='i'?'숙어':'단어'}</span><span class="en">${S.i+1} / ${n}</span></div>
+  <div class="bar"><i style="width:${S.i/n*100}%"></i></div>
+  ${cardHTML(x,x.t==='i'?'숙어':'단어')}
+  <div class="acts"><button class="btn no" id="again">다시 볼래요</button><button class="btn pri" id="know">알아요</button></div>`};
+
+const quizView=()=>{const q=S.quiz[S.qi],n=S.quiz.length,x=q.x,a=S.ans;
+  let body='';
+  if(q.k==='choice')body=`<div class="q">뜻을 고르세요</div><div class="prompt en">${esc(x.en)}</div>
+    <div class="opts">${q.opts.map(o=>`<button class="opt${a?(o===x.ko?' ok':(o===a.v?' bad':'')):''}" data-opt="${esc(o)}" ${a?'disabled':''}>${koHTML(o)}</button>`).join('')}</div>`;
+  if(q.k==='idiom')body=`<div class="q">뜻에 맞는 숙어를 고르세요</div><div class="prompt">${esc(x.ko)}</div><div class="ex">${esc(x.exko)}</div>
+    <div class="opts">${q.opts.map(o=>`<button class="opt en${a?(o===x.en?' ok':(o===a.v?' bad':'')):''}" data-opt="${esc(o)}" ${a?'disabled':''}>${esc(o)}</button>`).join('')}</div>`;
+  if(q.k==='type')body=`<div class="q">영어로 쓰세요</div><div class="prompt">${koHTML(x.ko)}</div><div class="hint">${esc(x.en[0])}${'_'.repeat(x.en.length-1)}</div>
+    <form id="tf" autocomplete="off"><input type="text" id="ti" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="정답 입력" value="${a?esc(a.v):''}" ${a?'disabled':''}>
+    ${a?'':'<div class="acts"><button class="btn pri wide" type="submit">확인</button></div>'}</form>`;
+  const fb=a?`<div class="fb ${a.ok?'ok':'bad'}">${a.ok?'정답!':'오답 — 정답은 <b class="en">'+esc(x.en)+'</b> ('+koHTML(x.ko)+')'}${x.ex?`<div class="en" style="margin-top:6px">${esc(x.ex)}</div>`:''}</div>
+    <div class="acts"><button class="btn acc wide" id="qnext">${S.qi+1<n?'다음 문제':'결과 보기'}</button></div>`:'';
+  return `<div class="meta"><span>퀴즈</span><span class="en">${S.qi+1} / ${n}</span></div><div class="bar"><i style="width:${S.qi/n*100}%"></i></div>
+  <div class="panel">${body}${fb}</div>`};
+
+const resultView=()=>{const p=P(),ok=S.res.filter(r=>r.ok).length,n=S.res.length,wr=S.res.filter(r=>!r.ok);
+  const msg=ok===n?'만점! 완벽해요.':ok>=n*.8?'잘했어요! 틀린 것만 다시 보면 돼요.':'괜찮아요. 오답노트로 한 번 더 보면 확 늘어요.';
+  return `<div class="panel" style="text-align:center"><div class="q">Day ${p.day} 퀴즈 결과 · ${today}</div><div class="big">${ok}<span style="font-size:.45em;color:var(--mut)"> / ${n}</span></div><h2 style="margin-top:10px">${msg}</h2>
+  ${wr.length?`<ul class="list" style="text-align:left">${wr.map(r=>`<li><span class="en">${esc(r.x.en)}</span><span class="ko">${koHTML(r.x.ko)}</span></li>`).join('')}</ul>`:''}
+  <div class="acts"><button class="btn acc wide" id="finish">오늘 학습 완료하기</button><button class="btn wide" data-go="quiz">퀴즈 다시 풀기</button></div>
+  <div class="acts"><button class="btn pri wide" id="copyres" data-src="res">결과 복사하기 (기록은 자동으로 전달돼요)</button></div><textarea id="copybox" class="copybox" readonly hidden></textarea>
+  <p class="q" style="margin-top:8px">복사한 다음 카톡에 붙여넣기 해서 아빠에게 보내 주세요.</p></div>`};
+const resText=e=>{const fmt=e.date.slice(5).replace('-','/');return `[${NAME} 영단어] ${fmt} Day ${e.day} 완료\n퀴즈 ${e.score} / ${e.total}\n틀린 단어: ${e.wrong.length?e.wrong.join(', '):'없음'}\n연속 학습 ${Math.max(1,streakOf(st.dates))}일`};
+
+const restView=()=>{const l=L(),p=P(),T=total(l),last=p.last;
+  const fin=p.done[T];
+  return `<div class="panel" style="text-align:center"><div class="q">${last?`Day ${last.day} 완료 · 퀴즈 ${last.score} / ${last.total}`:'오늘 학습 완료'}</div>
+  <div class="big">✓</div>
+  <h2 style="margin-top:8px">${fin&&p.day>=T?`${esc(l.name)} ${T}일 과정을 끝냈어요!`:'오늘 할 일 끝! 내일 또 만나요.'}</h2>
+  <p class="q">${fin&&p.day>=T?'다음 단계 단어는 곧 추가돼요. 그동안 오답노트를 비워 보세요.':`내일은 Day ${p.day}: 새 단어 ${dayW(l,p.day).length}개, 숙어 ${dayI(l,p.day).length}개, 복습 ${revItems(l,p.day).length}개`}</p>
+  ${(p.hist||[]).length&&p.hist[p.hist.length-1].date===today?'<div class="acts"><button class="btn acc wide" id="copyres" data-src="last">오늘 결과 복사하기 (기록은 자동으로 전달돼요)</button></div><textarea id="copybox" class="copybox" readonly hidden></textarea>':''}
+  <div class="acts">${p.wrong.length?`<button class="btn pri wide" data-go="wrongdeck">오답 ${p.wrong.length}개 복습하기</button>`:''}${fin&&p.day>=T?'':'<button class="btn wide" id="early">내일 것 미리 하기</button>'}</div></div>`};
+
+const wrongView=()=>{const p=P(),items=p.wrong.map(findItem).filter(Boolean);
+  if(!items.length)return `<div class="panel"><h2>오답노트가 비어 있어요</h2><p class="q">카드에서 "다시 볼래요"를 누르거나 퀴즈에서 틀린 단어가 여기에 모여요.</p><div class="acts"><button class="btn pri wide" data-go="home">오늘 학습으로</button></div></div>`;
+  return `<div class="panel"><h2>오답노트 ${items.length}개</h2><p class="q">카드로 복습하면서 "알아요"를 누르면 목록에서 빠져요.</p>
+  <div class="acts"><button class="btn acc wide" data-go="wrongdeck">카드로 복습하기</button></div>
+  <ul class="list">${items.map(x=>`<li><span class="en">${esc(x.en)}</span><span class="ko">${koHTML(x.ko)}</span><button class="x" data-rm="${esc(x.en)}" aria-label="${esc(x.en)} 삭제">×</button></li>`).join('')}</ul></div>`};
+
+const fmtTime=t=>{if(!t)return '-';const d=new Date(t);return `${d.getMonth()+1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
+const parentView=()=>{
+  if(remoteState==='wait')return `<div class="panel"><h2>윤서 기록을 불러오는 중…</h2></div>`;
+  if(remoteState==='fail')return `<div class="panel"><h2>기록 저장소에 연결하지 못했어요</h2><p class="q">잠시 후 새로고침해 보세요.</p></div>`;
+  const s=REMOTE&&REMOTE.state;
+  if(!s||!s.prog)return `<div class="panel"><h2>아직 윤서 기록이 없어요</h2><p>윤서가 초대받은 계정으로 이 페이지를 열고 학습을 시작하면 여기에 자동으로 나타나요.</p><p class="q">아빠가 이 화면에서 학습한 기록은 윤서 기록에 섞이지 않아요.</p></div>`;
+  const lv=LEVELS.find(l=>l.id===s.level&&!l.soon)||LEVELS[0],p=s.prog[lv.id]||{day:1,wrong:[],hist:[]},T=total(lv);
+  const hist=(p.hist||[]).slice().reverse(),set=new Set(s.dates||[]);
+  const doneToday=set.has(today);
+  const cells=[];for(let k=13;k>=0;k--){const d=new Date();d.setDate(d.getDate()-k);const ds=ymd(d);cells.push(`<span class="pcell${set.has(ds)?' on':''}" title="${ds}"><i>${d.getDate()}</i></span>`)}
+  const avg=hist.length?Math.round(hist.reduce((a,h)=>a+h.score/h.total,0)/hist.length*100):null;
+  return `<div class="panel">
+  <div class="q">마지막 기록 ${fmtTime(REMOTE.updated)}</div>
+  <h2 style="margin-top:4px">${doneToday?'오늘 학습 완료':'오늘은 아직 학습 전이에요'}</h2>
+  <div class="kpis"><div><b>${Math.max(0,Object.keys(p.done||{}).length)}</b><span>완료한 Day / ${T}</span></div><div><b>${streakOf(s.dates)}</b><span>연속 학습일</span></div><div><b>${avg===null?'-':avg+'%'}</b><span>평균 정답률</span></div><div><b>${(p.wrong||[]).length}</b><span>오답노트</span></div></div>
+  <div class="pcells">${cells.join('')}</div>
+  <h3>날짜별 퀴즈 결과</h3>
+  ${hist.length?`<div class="scroll"><table class="ptab"><thead><tr><th>날짜</th><th>Day</th><th class="num">점수</th><th>틀린 단어</th></tr></thead><tbody>${hist.map(x=>`<tr><td class="nw">${esc(x.date.slice(5).replace('-','/'))}</td><td class="nw">Day ${x.day}</td><td class="num nw"><b>${x.score}</b> / ${x.total}</td><td class="en">${x.wrong.length?x.wrong.map(esc).join(', '):'없음'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="q">아직 완료한 퀴즈가 없어요.</p>'}
+  <h3>오답노트 (구두 테스트용)</h3>
+  ${(p.wrong||[]).length?`<ul class="list">${p.wrong.map(findItem).filter(Boolean).map(x=>`<li><span class="en">${esc(x.en)}</span><span class="ko">${koHTML(x.ko)}</span></li>`).join('')}</ul>`:'<p class="q">비어 있어요.</p>'}
+  <p class="q" style="margin-top:14px">아빠가 이 화면에서 학습한 기록은 윤서 기록에 섞이지 않아요.</p></div>`};
+const renderSync=()=>{const el=$('sync');if(!el)return;
+  if(OWNER){el.textContent='';return}
+  el.textContent=!TOKEN?'주소가 올바르지 않아요. 아빠가 보내 준 주소로 열어 주세요.':remoteState==='ok'?'✓ 공부한 기록이 아빠에게 자동으로 전달돼요':remoteState==='fail'?'인터넷이 끊겨 기록을 아직 못 보냈어요. 연결되면 자동으로 보내요.':'';
+  el.className='sync'+(remoteState==='fail'?' bad':'')};
+const startWrite=()=>{S.view='write';S.wq=shuffle(writeItems(L(),P().day));S.wi=0;S.ws='ask';S.wretry=new Set();S.wfirst=0;S.wval='';render()};
+const blankEx=x=>{if(!x.ex)return '';const stem=x.en.split(' ')[0].replace(/e$/,'').replace(/y$/,'');
+  if(x.t==='w'){const re=new RegExp('\\b'+stem.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\w*','i');if(re.test(x.ex))return esc(x.ex.replace(re,'_____'))}
+  return ''};
+const writeView=()=>{const n=S.wq.length;const hand=st.writeMode==='hand';
+  const modes=`<div class="seg"><button class="${hand?'':'on'}" data-wm="key">키보드로 쓰기</button><button class="${hand?'on':''}" data-wm="hand">손글씨로 쓰기</button></div>`;
+  if(S.wi>=n)return `${modes}<div class="panel"><h2>쓰기 연습 끝!</h2><p>${n}개 중 <b>${S.wfirst}</b>개를 한 번에 맞게 썼어요.</p><p class="q">틀렸던 단어는 다시 써 보고 오답노트에도 넣어 두었어요.</p>
+    <div class="acts"><button class="btn acc wide" data-go="quiz">퀴즈 시작</button><button class="btn wide" data-go="write">쓰기 한 번 더</button></div></div>`;
+  const x=S.wq[S.wi],ex=blankEx(x),ws=S.ws;
+  const head=`<div class="meta"><span>쓰기 연습 · ${x.t==='i'?'숙어':'단어'}${S.wretry.has(x.en)&&ws==='ask'?' · 다시 도전':''}</span><span class="en">${S.wi+1} / ${n}</span></div><div class="bar"><i style="width:${S.wi/n*100}%"></i></div>`;
+  const prompt=`<div class="q">뜻을 보고 영어로 써 보세요</div><div class="prompt">${koHTML(x.ko)}</div>
+    ${ex?`<div class="wex en">${ex}</div>`:''}${x.exko?`<div class="ex" style="border:0;padding:0;margin-top:4px">${esc(x.exko)}</div>`:''}
+    <div class="hintrow"><span class="hint">${esc(x.en[0])}${x.en.slice(1).replace(/[^ ]/g,'_')}</span>${canSpeak?`<button class="spk2" data-say="${esc(x.en)}" aria-label="발음 듣기">${SPK}<span>소리 듣기</span></button>`:''}</div>`;
+  let body='';
+  if(!hand){
+    if(ws==='ask')body=`<form id="wf" autocomplete="off"><input type="text" id="wi" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="영어로 입력" value="${esc(S.wval)}">
+      <div class="acts"><button class="btn" type="button" id="wgive">모르겠어요</button><button class="btn pri" type="submit">확인</button></div></form>`;
+    else if(ws==='copy')body=`<div class="fb bad">정답은 <b class="en wbig">${esc(x.en)}</b> 이에요.<br>정답을 보면서 한 번 똑같이 써 보세요.</div>
+      <form id="wf" autocomplete="off"><input type="text" id="wi" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${esc(x.en)}" value="">
+      <div class="acts"><button class="btn pri wide" type="submit">확인</button></div></form>`;
+    else body=`<div class="fb ok">${ws==='ok'?'정답!':'잘 따라 썼어요. 조금 뒤에 다시 나와요.'} <b class="en wbig">${esc(x.en)}</b></div><div class="acts"><button class="btn acc wide" id="wnext">다음</button></div>`;
+  }else{
+    body=`<div class="padwrap"><canvas id="pad" aria-label="손글씨 쓰는 칸"></canvas><button class="padclr" id="padclr">지우기</button></div>
+      ${ws==='ask'?`<div class="acts"><button class="btn pri wide" id="hshow">다 썼어요 · 정답 확인</button></div>`:
+      `<div class="fb">정답 <b class="en wbig">${esc(x.en)}</b><br>내가 쓴 것과 철자가 똑같나요?</div><div class="acts"><button class="btn no" id="hbad">틀렸어요</button><button class="btn pri" id="hok">맞았어요</button></div>`}`;
+  }
+  return `${modes}${head}<div class="panel">${prompt}${body}</div>`};
+const setupPad=()=>{const cv=$('pad');if(!cv)return;const r=cv.getBoundingClientRect(),dpr=window.devicePixelRatio||1;
+  cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);const g=cv.getContext('2d');if(!g)return;g.scale(dpr,dpr);
+  g.lineWidth=3.5;g.lineCap='round';g.lineJoin='round';g.strokeStyle=getComputedStyle(cv).color;
+  if(S.padImg){const im=new Image();im.onload=()=>g.drawImage(im,0,0,r.width,r.height);im.src=S.padImg}
+  let down=false,lx=0,ly=0;const pos=e=>{const b=cv.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]};
+  cv.onpointerdown=e=>{down=true;[lx,ly]=pos(e);try{cv.setPointerCapture(e.pointerId)}catch(_){}g.beginPath();g.arc(lx,ly,1.5,0,7);g.fillStyle=g.strokeStyle;g.fill()};
+  cv.onpointermove=e=>{if(!down)return;const[x,y]=pos(e);g.beginPath();g.moveTo(lx,ly);g.lineTo(x,y);g.stroke();lx=x;ly=y};
+  cv.onpointerup=cv.onpointercancel=()=>{if(down){down=false;try{S.padImg=cv.toDataURL()}catch(_){}}}};
+const wAdvance=()=>{S.wi++;S.ws='ask';S.wval='';S.padImg=null;render()};
+const wMiss=x=>{addWrong(x.en);if(!S.wretry.has(x.en)){S.wretry.add(x.en);S.wq.push(x)}};
+const render=()=>{renderTop();const v=S.view;
+  $('app').innerHTML=(v==='review'||v==='new'||v==='wrongdeck')?deckView():v==='quiz'?quizView():v==='result'?resultView():v==='rest'?restView():v==='parent'?parentView():v==='write'?writeView():wrongView();
+  const ti=$('ti');if(ti&&!S.ans)ti.focus({preventScroll:true});
+  const wi=$('wi');if(wi)wi.focus({preventScroll:true});const wn=$('wnext');if(wn)wn.focus({preventScroll:true});
+  setupPad();
+};
+
+const answer=(v,ok)=>{const q=S.quiz[S.qi];S.ans={v,ok};S.res.push({x:q.x,ok});if(!ok)addWrong(q.x.en);render()};
+
+document.addEventListener('click',e=>{const t=e.target.closest('button,[data-tab],#card');if(!t)return;
+  if(t.classList.contains('spk')){e.stopPropagation();const x=S.deck[S.i];if(x)speak(t.dataset.say==='ex'?x.ex:x.en);return}
+  if(t.id==='card'){S.flip=!S.flip;$('card').classList.toggle('on',S.flip);return}
+  if(t.id==='know'){const x=S.deck[S.i];if(S.view==='wrongdeck'){const p=P();p.wrong=p.wrong.filter(w=>w!==x.en);save()}S.i++;S.flip=false;render();return}
+  if(t.id==='again'){const x=S.deck[S.i];addWrong(x.en);if(!S.again.has(x.en)){S.again.add(x.en);S.deck.push(x)}S.i++;S.flip=false;render();return}
+  if(t.dataset.opt!==undefined&&!S.ans){const q=S.quiz[S.qi];const right=q.k==='choice'?q.x.ko:q.x.en;answer(t.dataset.opt,t.dataset.opt===right);return}
+  if(t.id==='copyres'){const p=P();const e=t.dataset.src==='last'?p.hist[p.hist.length-1]:{day:p.day,date:today,score:S.res.filter(r=>r.ok).length,total:S.res.length,wrong:S.res.filter(r=>!r.ok).map(r=>r.x.en)};
+    const txt=resText(e);const box=$('copybox');
+    const fallback=()=>{if(box){box.hidden=false;box.value=txt;box.focus();box.select()}t.textContent='아래 글을 길게 눌러 복사하세요'};
+    try{navigator.clipboard.writeText(txt).then(()=>{t.textContent='복사됐어요! 카톡에 붙여넣기 하세요'},fallback)}catch(_){fallback()}return}
+  if(t.dataset.wm){st.writeMode=t.dataset.wm;save();S.ws='ask';S.padImg=null;render();return}
+  if(t.classList.contains('spk2')){speak(t.dataset.say);return}
+  if(t.id==='wgive'){const x=S.wq[S.wi];S.ws='copy';wMiss(x);render();return}
+  if(t.id==='wnext'){wAdvance();return}
+  if(t.id==='padclr'){S.padImg=null;setupPad();return}
+  if(t.id==='hshow'){S.ws='reveal';render();return}
+  if(t.id==='hok'){const x=S.wq[S.wi];if(!S.wretry.has(x.en))S.wfirst++;wAdvance();return}
+  if(t.id==='hbad'){wMiss(S.wq[S.wi]);wAdvance();return}
+  if(t.id==='qnext'){S.qi++;S.ans=null;if(S.qi>=S.quiz.length)S.view='result';render();return}
+  if(t.id==='finish'){const p=P(),l=L(),T=total(l),ok=S.res.filter(r=>r.ok).length;p.done[p.day]=today;p.last={day:p.day,score:ok,total:S.res.length};(p.hist=p.hist||[]).push({day:p.day,date:today,score:ok,total:S.res.length,wrong:S.res.filter(r=>!r.ok).map(r=>r.x.en)});if(p.hist.length>200)p.hist=p.hist.slice(-200);
+    if(!st.dates.includes(today))st.dates.push(today);if(p.day<T)p.day++;p.nextOn=tomorrow();save();S.view='rest';render();return}
+  if(t.id==='early'){P().nextOn='';save();begin();return}
+  if(t.id==='prev'||t.id==='next'){const p=P(),T=total(L());p.day=Math.min(T,Math.max(1,p.day+(t.id==='next'?1:-1)));p.nextOn='';save();begin();return}
+  if(t.dataset.lv){const x=LEVELS.find(l=>l.id===t.dataset.lv);if(x&&!x.soon){st.level=x.id;save();begin()}else{t.textContent=x.name+' · 곧 추가돼요'}return}
+  if(t.dataset.rm){const p=P();p.wrong=p.wrong.filter(w=>w!==t.dataset.rm);save();render();return}
+  const go=t.dataset.go||t.dataset.tab;if(!go)return;const l=L(),p=P();
+  if(go==='review')startDeck('review',revItems(l,p.day));
+  else if(go==='new')startDeck('new',newItems(l,p.day));
+  else if(go==='quiz')startQuiz();
+  else if(go==='write')startWrite();
+  else if(go==='wrongdeck')startDeck('wrongdeck',shuffle(p.wrong.map(findItem).filter(Boolean)));
+  else if(go==='again')startDeck(S.view,S.view==='wrongdeck'?shuffle(p.wrong.map(findItem).filter(Boolean)):S.deck.filter((x,i,a)=>a.findIndex(y=>y.en===x.en)===i));
+  else if(go==='home')begin();
+  else if(go==='parent'){S.view='parent';render()}
+  else{S.view='wrong';render()}
+});
+document.addEventListener('submit',e=>{if(e.target.id!=='wf')return;e.preventDefault();const x=S.wq[S.wi],v=$('wi').value;if(!v.trim())return;
+  if(S.ws==='ask'){if(norm(v)===norm(x.en)){if(!S.wretry.has(x.en))S.wfirst++;S.ws='ok'}else{S.wval='';S.ws='copy';wMiss(x)}render()}
+  else if(S.ws==='copy'){if(norm(v)===norm(x.en)){S.ws='copied';render()}else{const el=$('wi');el.value='';el.placeholder=x.en+'  (다시 한 번)';el.classList.add('shake');setTimeout(()=>el.classList.remove('shake'),400)}}});
+document.addEventListener('submit',e=>{if(e.target.id!=='tf')return;e.preventDefault();if(S.ans)return;const v=$('ti').value;if(!v.trim())return;answer(v,norm(v)===norm(S.quiz[S.qi].x.en))});
+document.addEventListener('keydown',e=>{if(e.target.id==='card'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();S.flip=!S.flip;e.target.classList.toggle('on',S.flip)}});
+begin();
+const pull=async()=>{if(!TOKEN){remoteState='fail';renderSync();return}
+  try{const rows=await rpc('vocab_get',{p_token:TOKEN});const r=rows&&rows[0];
+    if(r&&r.state&&r.state.prog&&(+r.updated||0)>(st.updated||0)){st=JSON.parse(JSON.stringify(r.state));st.updated=+r.updated;try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}remoteState='ok';begin()}
+    else if(st.updated&&(!r||(st.updated||0)>(+r.updated||0))){await pushRemote()}
+    else remoteState='ok';
+    renderSync()}catch(e){remoteState='fail';renderSync()}};
+pull();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(remoteState==='fail')pushRemote()}});
+window.addEventListener('online',()=>pushRemote());
+}
+</script>
+</body>
+</html>
