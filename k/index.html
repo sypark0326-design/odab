@@ -143,6 +143,8 @@ summary{cursor:pointer;color:var(--pen);font-weight:700;min-height:36px;display:
 .figimg img{display:block;width:100%;max-height:360px;object-fit:contain}
 .fig .q{margin-top:4px}
 .zoom{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.9);overflow:auto;padding:56px 8px 16px}
+.fabhome{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:40;min-height:52px;padding:0 20px;border:0;border-radius:999px;background:#1d2433;color:#fff;font-weight:800;font-size:16px;box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:pointer}
+.fabpad{height:76px}
 .psgin{margin:0 0 12px}
 .psgopen{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px 16px;border:2px solid #4f7cff;border-radius:14px;background:#eef3ff;color:#1a2b5f;cursor:pointer;min-height:60px}
 .psgopen .pi{font-size:26px}.psgopen .pt{flex:1;display:flex;flex-direction:column;gap:2px}.psgopen small{font-size:13px;color:#4a5b8a}.psgopen .pa{font-weight:800;color:#2f5be0;white-space:nowrap}
@@ -518,7 +520,7 @@ const solveView=()=>{const it=findItem(S.iid);if(!it){S=null;return kidHome()}
   if(S.qi>=n){const ps=it.qs.map((q,qi)=>P(it.id,qi));const ok=ps.filter(p=>p&&p.ok).length;
     return `<div class="panel"><h2>${ok===n?'모두 맞혔어요!':`${n}문제 중 ${ok}문제 맞혔어요`}</h2>
     ${it.concept?`<p><span class="tag pen">핵심 개념</span>${esc(it.concept)}</p>`:''}${it.mistake?`<p><span class="tag red">조심할 점</span>${esc(it.mistake)}</p>`:''}
-    <div class="acts">${hasWrongNow(it)?`<button class="btn" data-wrong="${esc(it.id)}">틀린 문제만 다시</button>`:''}<button class="btn" data-review="${esc(it.id)}">기록 보기</button><button class="btn pri" id="kidhome">목록으로</button></div></div>`}
+    <div class="acts">${hasWrongNow(it)?`<button class="btn" data-wrong="${esc(it.id)}">틀린 문제만 다시</button>`:''}<button class="btn" data-review="${esc(it.id)}">기록 보기</button><button class="btn pri" id="kidhome">목록으로</button></div></div><div class="fabpad"></div><button class="fabhome" data-home="1" aria-label="목록으로">☰ 목록으로</button>`}
   const tot=S.set?S.set.length:n,pos=S.set?S.set.indexOf(S.qi):S.qi,nq=S.set?S.set[pos+1]:S.qi+1,more=nq!=null&&nq<n;
   const q=it.qs[S.qi],idx=q.choices.length?ansIndex(q.answer,q.choices):0;
   const shown=q.hints.slice(0,S.hints);
@@ -545,7 +547,7 @@ const solveView=()=>{const it=findItem(S.iid);if(!it){S=null;return kidHome()}
   ${shown.length?`<div class="hints">${shown.map((h,i)=>`<div class="hint${i===shown.length-1&&!S.checked?' new':''}"><b>힌트 ${i+1} / ${q.hints.length}</b>${esc(h)}</div>`).join('')}</div>`:''}
   ${hintUI}
   ${fb}
-  <div class="acts">${!S.checked?`<button class="btn sm" id="qskip">${more?'건너뛰고 다음 문제 ›':'건너뛰고 결과 보기 ›'}</button>`:''}<button class="btn sm" id="kidhome">목록으로</button></div>`};
+  <div class="acts">${!S.checked?`<button class="btn sm" id="qskip">${more?'건너뛰고 다음 문제 ›':'건너뛰고 결과 보기 ›'}</button>`:''}<button class="btn sm" id="kidhome">목록으로</button></div><div class="fabpad"></div><button class="fabhome" data-home="1" aria-label="목록으로">☰ 목록으로</button>`};
 
 const renderTabs=()=>{if(!OWNER){$('tabs').innerHTML='';$('who').textContent=MODE==='kid'&&DATA&&DATA.name?DATA.name+'의 문제':'';return}
   const t=[['up','사진 올리기'],['box','보관함'+(NOTES.length?' '+NOTES.length:'')],['send','아이에게 보내기']];
@@ -602,7 +604,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   if(d.anim!==undefined&&V.rv){const it=findItem(V.rv);if(!it)return;const qi=+d.anim;
     if(PL&&PL.host&&PL.host!=='phost-'+qi){const ph=$(PL.host);if(ph)ph.innerHTML=`<div class="acts"><button class="btn sm" data-anim="${PL.host.slice(6)}">칠판 풀이 보기</button></div>`}
     startPlayer(it.qs[qi],true,'phost-'+qi);return}
-  if(t.id==='kidhome'){S=null;V.rv=null;render();return}
+  if(t.id==='kidhome'||d.home){S=null;V.rv=null;render();window.scrollTo(0,0);return}
   if(t.id==='hintbtn'&&S){S.hints++;S.got=false;render();return}
   if(t.id==='hintgot'&&S){S.got=true;render();const a=$('ain');if(a)a.focus();return}
   if(t.id==='hintmore'&&S){const it=findItem(S.iid);if(S.hints<it.qs[S.qi].hints.length){S.hints++;S.got=false;render()}return}
