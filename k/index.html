@@ -143,6 +143,11 @@ summary{cursor:pointer;color:var(--pen);font-weight:700;min-height:36px;display:
 .figimg img{display:block;width:100%;max-height:360px;object-fit:contain}
 .fig .q{margin-top:4px}
 .zoom{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.9);overflow:auto;padding:56px 8px 16px}
+.psgin{margin:0 0 12px}
+.psghd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.psghd .btn{flex:0 0 auto}
+.psgbox{max-height:48vh;overflow:auto;-webkit-overflow-scrolling:touch;border:1.5px solid var(--line);border-radius:12px;background:#fff}
+.psgbox .figimg img{display:block;width:100%}
 .zoom .pbody{max-width:1000px;margin:0 auto}
 .zoom img{display:block;width:100%;max-width:1000px;margin:0 auto;background:#fff;border-radius:8px}
 .zoom button{position:fixed;top:8px;right:8px;min-height:44px;padding:0 16px;border-radius:10px;border:0;background:#fff;color:#111;font-weight:700}
@@ -263,6 +268,11 @@ const toItem=i=>{if(!i||!i.id||i.kind==='passage')return null;const it={pid:sStr
 let PASS={};
 const toPass=i=>i&&i.id&&i.kind==='passage'?{id:sStr(i.id),title:sStr(i.title)||'지문',hasImg:!!i.hasImg||!!i.img,img:typeof i.img==='string'&&/^data:image\/(jpeg|png|webp);base64,/.test(i.img)?i.img:''}:null;
 const psgBtn=it=>it&&it.pid&&PASS[it.pid]?`<button class="btn sm psgb" data-psg="${esc(it.pid)}" style="margin-top:10px">📖 관련 지문 보기 · ${esc(PASS[it.pid].title)}</button>`:'';
+const loadPass=p=>{if(!p||p.img||p.loading||!p.hasImg||!TOKEN)return;p.loading=true;p.err=false;
+  rpc('odab_img',{p_token:TOKEN,p_id:p.id}).then(v=>{const u=typeof v==='string'?v:'';if(/^data:image\/(jpeg|png|webp);base64,/.test(u))p.img=u;else p.err=true}).catch(()=>{p.err=true}).finally(()=>{p.loading=false;if(S)render()})};
+const psgInline=it=>{const p=it&&it.pid&&PASS[it.pid];if(!p)return '';loadPass(p);const open=K.psgOpen!==false;
+  return `<div class="psgin"><div class="psghd"><b>📖 ${esc(p.title)}</b><button class="btn sm" id="psgtog" aria-expanded="${open}">${open?'지문 접기':'지문 펼치기'}</button></div>
+  ${open?`<div class="psgbox">${p.img?`<button class="figimg" style="border:0;border-radius:0" aria-label="지문 크게 보기"><img src="${esc(p.img)}" alt="관련 지문"></button>`:`<p class="q" style="padding:14px;margin:0">${p.err?'지문을 불러오지 못했어요. <button class="btn sm" id="psgretry">다시 불러오기</button>':'<span class="spin"></span> 지문 불러오는 중…'}</p>`}</div><p class="q" style="margin:4px 2px 0;font-size:13px">지문 칸 안에서 위아래로 넘겨 읽어요. 지문을 누르면 크게 볼 수 있어요.</p>`:''}</div>`};
 const openPsg=pid=>{const p=PASS[pid];if(!p)return;const old=$('zoomlay');if(old)old.remove();const z=document.createElement('div');z.className='zoom';z.id='zoomlay';z.setAttribute('role','dialog');z.setAttribute('aria-label','관련 지문');
   z.innerHTML='<button id="zoomx">닫기</button><p style="color:#fff;text-align:center;margin:0 0 10px;font-weight:700"></p><div class="pbody"></div>';z.querySelector('p').textContent='📖 '+p.title;document.body.appendChild(z);
   const body=z.querySelector('.pbody');const show=()=>{if(p.img){body.innerHTML='';const im=document.createElement('img');im.alt='관련 지문';im.src=p.img;body.appendChild(im)}else body.innerHTML='<p style="color:#fff;text-align:center">'+(p.err?'지문을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.':'<span class="spin"></span> 지문 불러오는 중…')+'</p>'};
@@ -520,7 +530,7 @@ const solveView=()=>{const it=findItem(S.iid);if(!it){S=null;return kidHome()}
   }
   return `<div class="meta"><span><span class="tag pen">${esc(it.subject)}</span>${esc(q.label)}</span><span>${S.set?'틀린 문제 ':''}${pos+1} / ${tot}</span></div><div class="bar"><i style="width:${pos/tot*100}%"></i></div>
   ${S.set?'':`<div class="qnav">${it.qs.map((qq,i)=>{const p=P(it.id,i);return `<button class="qn${i===S.qi?' cur':''}${p?(p.ok?' ok':' bad'):''}" data-jump="${i}">${i===0?'원래 문제':'유사 '+i}</button>`}).join('')}</div>`}
-  <div class="paper"><div class="ptext">${esc(q.problem)}</div>${psgBtn(it)}${figUI(it)}${ansUI}</div>
+  ${psgInline(it)}<div class="paper"><div class="ptext">${esc(q.problem)}</div>${figUI(it)}${ansUI}</div>
   ${shown.length?`<div class="hints">${shown.map((h,i)=>`<div class="hint${i===shown.length-1&&!S.checked?' new':''}"><b>힌트 ${i+1} / ${q.hints.length}</b>${esc(h)}</div>`).join('')}</div>`:''}
   ${hintUI}
   ${fb}
@@ -563,6 +573,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   if(t.id==='figbtn'){const b=$('figbox');if(b){b.hidden=!b.hidden;t.textContent=b.hidden?(t.dataset.lab||'그림 보기'):'접기';t.setAttribute('aria-expanded',String(!b.hidden))}return}
   if(t.id==='figzoom'||t.classList.contains('figimg')){const im=t.querySelector('img');if(!im)return;const z=document.createElement('div');z.className='zoom';z.id='zoomlay';z.innerHTML='<button id="zoomx">닫기</button><img alt="문제 그림 크게">';z.querySelector('img').src=im.src;document.body.appendChild(z);return}
   if(t.dataset&&t.dataset.psg){openPsg(t.dataset.psg);return}
+  if(t.id==='psgtog'){K.psgOpen=K.psgOpen===false;saveK();render();return}
+  if(t.id==='psgretry'){const it=S&&findItem(S.iid);const p=it&&PASS[it.pid];if(p){p.err=false;loadPass(p);render()}return}
   if(t.id==='zoomx'){const z=$('zoomlay');if(z)z.remove();return}
   if(t.id==='kqx'){V.q='';V.page=1;render();return}
   if(d.kv){V.kv=d.kv;render();return}
