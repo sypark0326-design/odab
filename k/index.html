@@ -477,7 +477,7 @@ const kidHome=()=>{
   const todoN=items2.filter(it=>it.qs.some((q,qi)=>!P(it.id,qi))).length;
   const pend=(K.q||[]).length;const stBar=SYNC==='off'||pend>1?`<p class="err" style="margin:0 0 12px">인터넷이 끊겨 기록 ${pend}개를 아직 못 보냈어요. 연결되면 자동으로 보내요.</p>`:`<p class="q" style="margin:-4px 0 12px">✓ 기록은 아빠 화면에도 저장돼요 · ${Object.keys(K.prog).length}문제 풀이 기록</p>`;
   return kidNav()+bookNav+stBar+`<div class="panel"><h2>${todoN?`풀 문제가 ${todoN}세트 있어요`:'모두 풀었어요!'}</h2><p class="q">한 세트는 원래 틀린 문제와 비슷한 유형 문제들이에요. 막히면 힌트를 한 단계씩 열어 보세요.</p></div>
-  ${rt?`<div class="panel"><h2>오늘 푼 결과</h2><div class="sol ptext">${esc(rt)}</div><div class="acts"><button class="btn pri" id="copyres">결과 복사해서 아빠에게 보내기</button></div><textarea id="resbox" readonly hidden></textarea></div>`:''}
+  ${rt?(V.showRes?`<div class="panel"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">오늘 푼 결과</h2><button class="btn sm" id="restog">접기 ▲</button></div><div class="sol ptext" style="margin-top:10px">${esc(rt)}</div><p class="q" style="margin:8px 0 0">✓ 푼 기록은 아빠에게 자동으로 전달돼요.</p><div class="acts"><button class="btn sm" id="copyres">결과 복사하기</button></div><textarea id="resbox" readonly hidden></textarea></div>`:`<div class="acts" style="margin:0 0 12px"><button class="btn sm" id="restog">📋 오늘 푼 결과 보기 ▼</button></div>`):''}
   ${srch}${pager}${pnav}
   ${groups.length?groups.map(g=>`${g.b?`<h3>${esc(g.b)} <span class="q">${g.list.length}세트</span></h3>`:''}<div class="list">${g.list.map(card).join('')}</div>`).join(''):'<div class="panel"><p class="q">여기에 보여 줄 문제가 없어요.</p></div>'}
   ${pnav}`};
@@ -593,6 +593,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   if(d.del){if(V.delAsk===d.del){V.delAsk=null;DB&&DB.collection('notes').doc(d.del).delete().catch(()=>{})}else V.delAsk=d.del;render();return}
   if(d.sc){V.sendChild=d.sc;V.sendSel=null;V.sendMsg='';render();return}
   if(t.id==='sendkid'){sendToKid();return}
+  if(t.id==='restog'){V.showRes=!V.showRes;render();return}
   if(t.id==='copyres'){const txt=resultText();const box=$('resbox');const fb=()=>{box.hidden=false;box.value=txt;box.focus();box.select();t.textContent='아래 글을 길게 눌러 복사하세요'};
     try{navigator.clipboard.writeText(txt).then(()=>{t.textContent='복사됐어요! 카톡에 붙여넣기 하세요'},fb)}catch(_){fb()}return}
   if(d.solve){const it=findItem(d.solve);if(!it)return;let qi=it.qs.findIndex((q,i)=>!P(it.id,i));if(qi<0){it.qs.forEach((q,i)=>{delete K.prog[qid(it.id,i)];logEv('reset',it.id,i)});saveK();qi=0}
