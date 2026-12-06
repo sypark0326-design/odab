@@ -27,6 +27,12 @@ td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .secs{display:flex;gap:6px;margin-top:12px}.sec{background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:999px;padding:6px 14px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;opacity:.75}.sec.on{background:#fff;color:#1b1d22;opacity:1}
 .vcal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;max-width:420px}.vc{aspect-ratio:1;border-radius:8px;background:var(--soft);display:grid;place-items:center;font-size:12px;color:var(--mut)}.vc.on{background:var(--ok);color:#fff;font-weight:700}.vc.part{background:color-mix(in srgb,var(--ok) 30%,transparent);font-weight:700;color:var(--ink)}.vc.td{outline:2px solid var(--pen)}
 .wtag{display:inline-block;margin:0 4px 6px 0;padding:3px 10px;border-radius:999px;background:var(--soft);font-family:Lexend,system-ui,sans-serif;font-size:14px}.wtag b{color:var(--red);margin-left:2px}
+.sig{display:flex;gap:12px;align-items:center;border-radius:14px;padding:14px 16px;margin-bottom:14px;border:1px solid var(--line)}.sig .si{font-size:30px}
+.sig.grn{background:color-mix(in srgb,var(--ok) 10%,transparent)}.sig.yel{background:color-mix(in srgb,#f5b400 14%,transparent)}.sig.red{background:color-mix(in srgb,var(--red) 10%,transparent)}
+.cards3{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-bottom:12px}.sc{border:1px solid var(--line);border-radius:12px;padding:12px 14px}.sc h3{margin:0 0 8px;font-size:15px}.sc p{margin:0 0 8px;line-height:1.45}
+.wk{display:flex;gap:4px}.wd{flex:1;text-align:center;border-radius:8px;padding:4px 0;background:var(--soft)}.wd i{display:block;font-style:normal;font-size:12px;color:var(--mut)}.wd span{font-size:18px;color:var(--mut)}.wd.on{background:color-mix(in srgb,var(--ok) 18%,transparent)}.wd.on span{color:var(--ok)}.wd.fut{opacity:.4}.wd small{display:block;font-size:10px;color:var(--mut);min-height:12px}
+.todo{margin-bottom:8px}.todo h3{margin:0 0 6px;font-size:15px}.todo ul{margin:0;padding-left:20px}.todo li{margin:4px 0}
+details.more{margin-top:24px;border-top:1px solid var(--line);padding-top:10px}details.more>summary{cursor:pointer;font-weight:700;padding:8px 0;color:var(--pen)}
 </style></head><body>
 <div class="band"><div class="wrap"><h1>우리집 <em>공부</em> 기록</h1><nav class="secs" id="secs"></nav><nav class="tabs" id="tabs"></nav></div></div>
 <main><div class="wrap" id="app"><div class="panel">불러오는 중…</div></div></main>
@@ -57,13 +63,49 @@ function view(){
   // group helper
   const grp=keyf=>{const m=new Map();att.forEach(e=>{const k=keyf(e);if(!k)return;const g=m.get(k)||{k,n:0,ok:0,h:0,f:0,fo:0};g.n++;if(e.ok)g.ok++;g.h+=e.hints||0;if(first.get(e.qid)===e){g.f++;if(e.ok)g.fo++}m.set(k,g)});return [...m.values()]};
   const byBook=grp(e=>e.book||e.subject||'기타').sort((a,b)=>b.n-a.n);
+  const gkey=it=>{const d=it&&it.data||{};return d.book?(d.book+(d.sec?' › '+d.sec:'')):((d.subject||'기타')+' (교재 없음)')};
+  const secMap=new Map();[...items.values()].filter(i=>i.active).forEach(i=>{const k=gkey(i);const g=secMap.get(k)||{k,sets:0,solved:new Set(),f:0,fo:0,n:0,ok:0};g.sets++;secMap.set(k,g)});
+  att.forEach(e=>{const it=items.get(e.iid);if(!it)return;const k=gkey(it);const g=secMap.get(k)||{k,sets:0,solved:new Set(),f:0,fo:0,n:0,ok:0};g.solved.add(e.iid);g.n++;if(e.ok)g.ok++;if(first.get(e.qid)===e){g.f++;if(e.ok)g.fo++}secMap.set(k,g)});
+  const secs=[...secMap.values()].sort((a,b)=>(a.f?a.fo/a.f:2)-(b.f?b.fo/b.f:2)||b.sets-a.sets);
   const byCon=grp(e=>{const it=items.get(e.iid);return (e.concept||(it&&it.data.concept)||'').split(/[.。]/)[0].slice(0,60)}).filter(g=>g.f>=1).sort((a,b)=>(a.fo/a.f)-(b.fo/b.f)||b.f-a.f);
   const byLabel=grp(e=>e.qi===0?'원래 문제(다시 풀기)':'유사 문제').sort((a,b)=>a.k<b.k?1:-1);
   // repeatedly wrong items
   const wrongItems=[...grp(e=>e.iid)].map(g=>({...g,it:items.get(g.k)})).filter(g=>g.n-g.ok>=2).sort((a,b)=>(b.n-b.ok)-(a.n-a.ok)).slice(0,10);
   const recent=att.slice(-30).reverse();
   const probText=e=>{const it=items.get(e.iid);const q=it&&it.data.qs&&it.data.qs[e.qi];return q?q.problem:'(지운 문제)'};
-  $('app').innerHTML=`
+  // ---- 요약
+  const name=KIDS.find(k=>k[0]===CUR)[1];const vr=VOC.find(v=>v.kid===CUR);const vs=vr&&vr.state||{};
+  const vDays=new Set([...(vs.dates||[]),...Object.keys(vs.act||{})]);const allDays=new Set([...days,...vDays]);
+  const lastT=Math.max(att.length?att[att.length-1].t:0,...Object.values(vs.act||{}).map(a=>a.last||0),vr&&vr.updated?+vr.updated:0);
+  const idle=lastT?Math.floor((Date.now()-lastT)/864e5):99;
+  const mon=new Date();mon.setHours(0,0,0,0);mon.setDate(mon.getDate()-((mon.getDay()+6)%7));
+  const week=[...Array(7)].map((_,i)=>{const d=new Date(mon);d.setDate(d.getDate()+i);const k=ymd(d);return {k,l:'월화수목금토일'[i],o:days.has(k),v:vDays.has(k),fut:d>new Date()}});
+  let streak=0;{const d=new Date();if(!allDays.has(ymd(d)))d.setDate(d.getDate()-1);while(allDays.has(ymd(d))){streak++;d.setDate(d.getDate()-1)}}
+  const recentCut=Date.now()-14*864e5;
+  const weak=byCon.filter(g=>g.f>=1&&g.fo<g.f).slice(0,3);
+  const good=byCon.filter(g=>g.f>=2&&g.fo/g.f>=.8).sort((a,b)=>b.f-a.f).slice(0,2);
+  const conBook=k=>{const m={};att.forEach(e=>{const it=items.get(e.iid);const c=(e.concept||(it&&it.data.concept)||'').split(/[.。]/)[0].slice(0,60);if(c===k&&it){const g=gkey(it);m[g]=(m[g]||0)+1}});return Object.entries(m).sort((a,b)=>b[1]-a[1]).map(x=>x[0])[0]||''};
+  const unsolved=[...items.values()].filter(i=>i.active&&!att.some(e=>e.iid===i.id)).length;
+  const repWrong=wrongItems.filter(g=>g.it).length;
+  const sig=idle>=3?['red','🔴',`${idle>=99?'아직 공부 기록이 없어요':idle+'일째 공부 기록이 없어요'}`]:weak.length&&repWrong?['yel','🟡','공부는 하고 있는데, 같은 유형을 계속 틀려요']:['grn','🟢','이번 주 잘하고 있어요'];
+  const vWrong=(()=>{const p=vs.prog&&(vs.prog[vs.level]||Object.values(vs.prog)[0])||{};return (p.wrong||[]).slice(0,5)})();
+  const todo=[];weak.slice(0,2).forEach(g=>{const b=conBook(g.k);todo.push(`<b>‘${esc(g.k)}’</b> 유형 다시 풀게 하기${b?` <span class="q">(${esc(b)})</span>`:''}`)});
+  if(unsolved)todo.push(`아직 안 푼 세트 <b>${unsolved}개</b> · 하루 2~3세트씩 풀게 하기`);
+  if(vWrong.length)todo.push(`영단어 틀린 단어 말로 물어보기: <b>${vWrong.map(esc).join(', ')}</b>`);
+  if(streak>=3)todo.push(`칭찬하기: <b>${streak}일 연속</b> 공부했어요 👏`);else if(good.length)todo.push(`칭찬하기: ‘${esc(good[0].k)}’는 혼자서 잘 맞혀요 👏`);
+  const pctTxt=g=>g.f?pct(g.fo,g.f)+'%':'-';
+  const level=g=>!g.f?'<span class="q">아직 안 풀었어요</span>':g.fo/g.f<.5?'<span class="bad">약해요</span>':g.fo/g.f<.8?'<span style="color:var(--pen);font-weight:700">보통</span>':'<span class="ok">좋아요</span>';
+  const summary=`<div class="sig ${sig[0]}"><span class="si">${sig[1]}</span><div><b>${esc(name)}: ${sig[2]}</b><p class="q" style="margin:2px 0 0">마지막 공부 ${lastT?md(lastT):'-'} · 연속 ${streak}일</p></div></div>
+  <div class="cards3">
+   <div class="sc"><h3>이번 주 공부한 날</h3><div class="wk">${week.map(w=>`<div class="wd${w.o||w.v?' on':''}${w.fut?' fut':''}"><i>${w.l}</i><span>${w.o&&w.v?'●':w.o||w.v?'●':'○'}</span><small>${[w.o?'오답':'',w.v?'단어':''].filter(Boolean).join('·')}</small></div>`).join('')}</div></div>
+   <div class="sc"><h3>잘하는 것</h3>${good.length?good.map(g=>`<p>✓ <b>${esc(g.k)}</b><br><span class="q">처음 풀 때 ${g.f}번 중 ${g.fo}번 맞힘</span></p>`).join(''):'<p class="q">기록이 더 쌓이면 보여요.</p>'}</div>
+   <div class="sc"><h3>약한 것 TOP 3</h3>${weak.length?weak.map((g,i)=>`<p>${i+1}. <b>${esc(g.k)}</b><br><span class="q">처음 풀 때 ${g.f}번 중 <span class="bad">${g.f-g.fo}번 틀림</span>${g.h/g.n>=2?' · 힌트를 많이 써요':''}</span></p>`).join(''):'<p class="q">아직 뚜렷하게 약한 유형이 없어요.</p>'}</div>
+  </div>
+  <div class="panel todo"><h3>아빠가 이번 주 해 줄 일</h3>${todo.length?`<ul>${todo.map(t=>`<li>${t}</li>`).join('')}</ul>`:'<p class="q">특별히 할 일이 없어요. 칭찬해 주세요!</p>'}</div>
+  <h2>교재·구분별</h2><p class="q" style="margin-top:-6px">처음 풀 때 정답률이 낮은 순서예요. (누적테스트, 교재별 구분 등)</p>
+  <table><tr><th>교재 › 구분</th><th class="n">받은 세트</th><th class="n">푼 세트</th><th class="n">처음 정답률</th><th style="width:18%"></th><th>상태</th></tr>
+  ${secs.map(g=>`<tr><td>${esc(g.k)}</td><td class="n">${g.sets}</td><td class="n">${g.solved.size}</td><td class="n">${pctTxt(g)}</td><td>${g.f?barH(g.fo,g.f):''}</td><td>${level(g)}</td></tr>`).join('')}</table>`;
+  $('app').innerHTML=summary+`<details class="more"><summary>자세히 보기 · 정답률, 2주 그래프, 유형별 표, 최근 풀이</summary>
   <div class="kpis">
    <div class="kpi"><b>${att.length}</b><span>푼 문제 수 (전체 시도)</span></div>
    <div class="kpi"><b>${pct(ok,att.length)}%</b><span>정답률</span></div>
@@ -85,7 +127,7 @@ function view(){
   ${wrongItems.length?`<table><tr><th>문제</th><th class="n">틀림</th><th class="n">시도</th></tr>${wrongItems.map(g=>`<tr><td><div class="snip">${esc(g.it&&g.it.data.qs?g.it.data.qs[0].problem:'(지운 문제)')}</div>${g.it&&g.it.data.book?`<span class="q">${esc(g.it.data.book)}</span>`:''}</td><td class="n bad">${g.n-g.ok}</td><td class="n">${g.n}</td></tr>`).join('')}</table>`:'<p class="q">두 번 이상 틀린 문제는 아직 없어요.</p>'}
   <h2>최근 풀이 30개</h2>
   <table><tr><th>때</th><th>문제</th><th>결과</th><th class="n">힌트</th></tr>
-  ${recent.map(e=>`<tr><td class="q" style="white-space:nowrap">${md(e.t)}</td><td><div class="snip">${esc(probText(e))}</div><span class="q">${esc(e.label||'')}${e.answer?' · 쓴 답: '+esc(e.answer):''}</span></td><td class="${e.ok?'ok':'bad'}">${e.ok?'맞음':'틀림'}</td><td class="n">${e.hints||0}</td></tr>`).join('')}</table>`}
+  ${recent.map(e=>`<tr><td class="q" style="white-space:nowrap">${md(e.t)}</td><td><div class="snip">${esc(probText(e))}</div><span class="q">${esc(e.label||'')}${e.answer?' · 쓴 답: '+esc(e.answer):''}</span></td><td class="${e.ok?'ok':'bad'}">${e.ok?'맞음':'틀림'}</td><td class="n">${e.hints||0}</td></tr>`).join('')}</table></details>`}
 function vocabView(){const r=VOC.find(v=>v.kid===CUR);const name=KIDS.find(k=>k[0]===CUR)[1];
   if(!r||!r.state||!r.state.prog){$('app').innerHTML=`<div class="panel"><h2 style="margin-top:0">아직 ${name} 영단어 기록이 없어요</h2><p class="q">${name}가 새 영단어 주소로 공부를 시작하면 여기에 자동으로 쌓여요.</p></div>`;return}
   const s=r.state,meta=r.meta||{};const lvId=s.level;const p=(s.prog||{})[lvId]||Object.values(s.prog||{})[0]||{};
