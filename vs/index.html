@@ -497,13 +497,21 @@ if(!st||!st.prog)st={level:'m2',prog:{},dates:[]};
 const SB='https://kiutnxlmdjrqmlloorsi.supabase.co',SBK='sb_publishable_O8gjoNNrTwU0npABKHC3zw_Cs4wqYOT';
 let TOKEN=new URLSearchParams(location.search).get('t')||'';
 try{if(TOKEN)localStorage.setItem('vocab-token-yunseo',TOKEN);else TOKEN=localStorage.getItem('vocab-token-yunseo')||''}catch(e){}
-const rpc=async(fn,args)=>{const r=await fetch(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SBK,'Content-Type':'application/json'},body:JSON.stringify(args),cache:'no-store'});if(!r.ok)throw new Error('rpc '+r.status);const t=await r.text();return t?JSON.parse(t):null};
+const rpc=async(fn,args)=>{const body=JSON.stringify(args);const r=await fetch(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SBK,'Content-Type':'application/json'},body,cache:'no-store',keepalive:body.length<60000});if(!r.ok)throw new Error('rpc '+r.status);const t=await r.text();return t?JSON.parse(t):null};
 let DB=TOKEN?true:null,OWNER=false,REMOTE=null,remoteState='wait',writing=false,again2=false;
 const pushRemote=async()=>{if(!TOKEN)return;if(writing){again2=true;return}writing=true;
   try{let meta=null;try{const l=L();meta={name:NAME,level:l.name,total:total(l)}}catch(e){}
     await rpc('vocab_put',{p_token:TOKEN,p_state:JSON.parse(JSON.stringify(st)),p_updated:st.updated||Date.now(),p_meta:meta});remoteState='ok'}catch(e){remoteState='fail'}
   writing=false;renderSync();if(again2){again2=false;pushRemote()}};
 const save=()=>{st.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}pushRemote()};
+let actT=null;const bump=k=>{try{const d=ymd(new Date());st.act=st.act||{};const a=st.act[d]=st.act[d]||{};a[k]=(a[k]||0)+1;a.last=Date.now();
+  const ks=Object.keys(st.act).sort();if(ks.length>120)ks.slice(0,ks.length-120).forEach(x=>delete st.act[x]);
+  clearTimeout(actT);actT=setTimeout(save,2500)}catch(e){}};
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const id=t.id;
+  if(id==='know'||id==='again')bump('cards');else if(id==='hok'||id==='hbad'||id==='wgive')bump('write');else if(id==='qnext')bump('quiz')},true);
+document.addEventListener('submit',e=>{const id=e.target.id;if(id==='wf')bump('write');else if(id==='tf')bump('quiz')},true);
+window.addEventListener('pagehide',()=>{if(actT){clearTimeout(actT);actT=null;save()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&actT){clearTimeout(actT);actT=null;save()}});
 const streakOf=dates=>{const set=new Set(dates||[]);let n=0;const d=new Date();if(!set.has(ymd(d)))d.setDate(d.getDate()-1);while(set.has(ymd(d))){n++;d.setDate(d.getDate()-1)}return n};
 const ymd=d=>{const z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())};
 const today=ymd(new Date());

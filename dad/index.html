@@ -25,7 +25,7 @@ td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .err{color:var(--red)}
 .snip{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .secs{display:flex;gap:6px;margin-top:12px}.sec{background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:999px;padding:6px 14px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;opacity:.75}.sec.on{background:#fff;color:#1b1d22;opacity:1}
-.vcal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;max-width:420px}.vc{aspect-ratio:1;border-radius:8px;background:var(--soft);display:grid;place-items:center;font-size:12px;color:var(--mut)}.vc.on{background:var(--ok);color:#fff;font-weight:700}.vc.td{outline:2px solid var(--pen)}
+.vcal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;max-width:420px}.vc{aspect-ratio:1;border-radius:8px;background:var(--soft);display:grid;place-items:center;font-size:12px;color:var(--mut)}.vc.on{background:var(--ok);color:#fff;font-weight:700}.vc.part{background:color-mix(in srgb,var(--ok) 30%,transparent);font-weight:700;color:var(--ink)}.vc.td{outline:2px solid var(--pen)}
 .wtag{display:inline-block;margin:0 4px 6px 0;padding:3px 10px;border-radius:999px;background:var(--soft);font-family:Lexend,system-ui,sans-serif;font-size:14px}.wtag b{color:var(--red);margin-left:2px}
 </style></head><body>
 <div class="band"><div class="wrap"><h1>우리집 <em>공부</em> 기록</h1><nav class="secs" id="secs"></nav><nav class="tabs" id="tabs"></nav></div></div>
@@ -89,15 +89,17 @@ function view(){
 function vocabView(){const r=VOC.find(v=>v.kid===CUR);const name=KIDS.find(k=>k[0]===CUR)[1];
   if(!r||!r.state||!r.state.prog){$('app').innerHTML=`<div class="panel"><h2 style="margin-top:0">아직 ${name} 영단어 기록이 없어요</h2><p class="q">${name}가 새 영단어 주소로 공부를 시작하면 여기에 자동으로 쌓여요.</p></div>`;return}
   const s=r.state,meta=r.meta||{};const lvId=s.level;const p=(s.prog||{})[lvId]||Object.values(s.prog||{})[0]||{};
-  const set=new Set(s.dates||[]);const today=ymd(new Date());
+  const set=new Set(s.dates||[]);const today=ymd(new Date());const act=s.act||{};const aset=new Set([...set,...Object.keys(act)]);
+  const actTxt=a=>a?[a.cards?`카드 ${a.cards}장`:'',a.write?`쓰기 ${a.write}번`:'',a.quiz?`퀴즈 ${a.quiz}문제`:''].filter(Boolean).join(' · '):'';
   const streak=(()=>{let n=0;const d=new Date();if(!set.has(ymd(d)))d.setDate(d.getDate()-1);while(set.has(ymd(d))){n++;d.setDate(d.getDate()-1)}return n})();
   const hist=(p.hist||[]).slice().reverse();const avg=hist.length?Math.round(hist.reduce((a,h)=>a+h.score/Math.max(1,h.total),0)/hist.length*100):null;
   const done=Object.keys(p.done||{}).length;const T=meta.total||'';
-  const cells=[];for(let k=27;k>=0;k--){const d=new Date();d.setDate(d.getDate()-k);const ds=ymd(d);cells.push(`<div title="${ds}" class="vc${set.has(ds)?' on':''}${ds===today?' td':''}"><span>${d.getDate()}</span></div>`)}
+  const cells=[];for(let k=27;k>=0;k--){const d=new Date();d.setDate(d.getDate()-k);const ds=ymd(d);cells.push(`<div title="${ds} ${set.has(ds)?'Day 완료':''} ${actTxt(act[ds])}" class="vc${set.has(ds)?' on':aset.has(ds)?' part':''}${ds===today?' td':''}"><span>${d.getDate()}</span></div>`)}
   const wcount={};hist.forEach(h=>(h.wrong||[]).forEach(w=>wcount[w]=(wcount[w]||0)+1));const often=Object.entries(wcount).filter(x=>x[1]>=2).sort((a,b)=>b[1]-a[1]).slice(0,20);
-  $('app').innerHTML=`<div class="panel" style="margin-bottom:16px"><h2 style="margin:0">${set.has(today)?'<span class="ok">✓ 오늘 학습 완료</span>':'<span class="bad">오늘은 아직 학습 전이에요</span>'}</h2><p class="q" style="margin:4px 0 0">${esc(meta.level||'')} · 마지막 기록 ${r.updated?md(+r.updated):'-'}</p></div>
-  <div class="kpis"><div class="kpi"><b>${done}${T?`<small style="font-size:14px;color:var(--mut)"> / ${T}</small>`:''}</b><span>완료한 Day</span></div><div class="kpi"><b>${streak}일</b><span>연속 학습</span></div><div class="kpi"><b>${set.size}일</b><span>공부한 날 (전체)</span></div><div class="kpi"><b>${avg===null?'-':avg+'%'}</b><span>퀴즈 평균 정답률</span></div><div class="kpi"><b>${(p.wrong||[]).length}</b><span>오답노트 단어</span></div></div>
-  <h2>최근 4주 학습한 날</h2><div class="vcal">${cells.join('')}</div>
+  $('app').innerHTML=`<div class="panel" style="margin-bottom:16px"><h2 style="margin:0">${set.has(today)?'<span class="ok">✓ 오늘 학습 완료 (퀴즈까지)</span>':act[today]?'<span style="color:var(--pen)">오늘 공부 중 · 퀴즈는 아직</span>':'<span class="bad">오늘은 아직 학습 전이에요</span>'}</h2>${act[today]?`<p style="margin:4px 0 0">오늘: ${actTxt(act[today])}</p>`:''}<p class="q" style="margin:4px 0 0">${esc(meta.level||'')} · 마지막 기록 ${r.updated?md(+r.updated):'-'}</p></div>
+  <div class="kpis"><div class="kpi"><b>${done}${T?`<small style="font-size:14px;color:var(--mut)"> / ${T}</small>`:''}</b><span>완료한 Day</span></div><div class="kpi"><b>${streak}일</b><span>연속 학습</span></div><div class="kpi"><b>${aset.size}일</b><span>공부한 날 (전체)</span></div><div class="kpi"><b>${avg===null?'-':avg+'%'}</b><span>퀴즈 평균 정답률</span></div><div class="kpi"><b>${(p.wrong||[]).length}</b><span>오답노트 단어</span></div></div>
+  <h2>최근 4주 학습한 날</h2><div class="vcal">${cells.join('')}</div><p class="q">진한 초록 = 그날 Day 완료(퀴즈까지) · 연한 초록 = 공부는 했지만 퀴즈 전 · 날짜에 손가락/마우스를 올리면 한 양이 보여요</p>
+  ${Object.keys(act).length?`<h2>최근 공부한 양</h2><table><tr><th>날짜</th><th>한 것</th></tr>${Object.keys(act).sort().reverse().slice(0,14).map(d=>`<tr><td class="q" style="white-space:nowrap">${esc(d.slice(5).replace('-','/'))}</td><td>${esc(actTxt(act[d]))}${set.has(d)?' <span class="ok">· Day 완료</span>':''}</td></tr>`).join('')}</table>`:''}
   <h2>날짜별 퀴즈 결과</h2>${hist.length?`<table><tr><th>날짜</th><th>Day</th><th class="n">점수</th><th>틀린 단어</th></tr>${hist.slice(0,40).map(h=>`<tr><td class="q" style="white-space:nowrap">${esc((h.date||'').slice(5).replace('-','/'))}</td><td style="white-space:nowrap">Day ${esc(h.day)}</td><td class="n ${h.score/Math.max(1,h.total)<.7?'bad':'ok'}">${h.score}/${h.total}</td><td>${esc((h.wrong||[]).join(', ')||'-')}</td></tr>`).join('')}</table>`:'<p class="q">아직 퀴즈 기록이 없어요.</p>'}
   <h2>여러 번 틀린 단어</h2>${often.length?`<p>${often.map(([w,n])=>`<span class="wtag">${esc(w)} <b>${n}</b></span>`).join(' ')}</p>`:'<p class="q">두 번 이상 틀린 단어는 아직 없어요.</p>'}
   <h2>지금 오답노트에 있는 단어 (구두 테스트용)</h2>${(p.wrong||[]).length?`<p>${p.wrong.map(w=>`<span class="wtag">${esc(w)}</span>`).join(' ')}</p>`:'<p class="q">비어 있어요.</p>'}`}
