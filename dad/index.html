@@ -21,6 +21,9 @@ td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .days i{display:block;width:100%;max-width:26px;border-radius:3px 3px 0 0;background:var(--pen)}
 .days i.w{background:var(--red)}.dl{display:flex;gap:4px}.dl span{flex:1;text-align:center;font-size:11px;color:var(--mut)}
 .ok{color:var(--ok);font-weight:700}.bad{color:var(--red);font-weight:700}
+.rc{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;font-size:12px;font-weight:900;vertical-align:middle}.rc.ok{background:var(--ok);color:#fff}.rc.hn{background:#f5b400;color:#1b1d22}.rc.bad{background:var(--red);color:#fff}
+.rch{white-space:nowrap}.rch i{font-style:normal;color:var(--mut);font-size:11px;margin:0 1px}.rtag{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;margin-top:2px}.rtag.ok{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}.rtag.red{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}.rtag.no{background:var(--soft);color:var(--mut)}
+.rtab td,.rtab th{text-align:center}.rtab td:first-child,.rtab th:first-child{text-align:left}
 .panel{border:1px solid var(--line);border-radius:12px;padding:16px}
 .err{color:var(--red)}
 .snip{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -53,6 +56,12 @@ function view(){
   if(SEC==='vocab'){vocabView();return}
   const items=new Map(IT.filter(i=>i.kid===CUR).map(i=>[i.id,i]));
   const att=EV.filter(e=>e.kid===CUR&&e.kind==='attempt').map(e=>({...e,t:Date.parse(e.created_at),iid:e.qid.split('#')[0],qi:+e.qid.split('#')[1]}));
+  att.sort((a,b)=>a.t-b.t);{const sk=EV.filter(e=>e.kid===CUR&&e.kind==='selfok');sk.forEach(x=>{const t=Date.parse(x.created_at);const l=att.filter(e=>e.qid===x.qid&&e.t<=t).pop();if(l)l.ok=true})}
+  /* 차수: 힌트 없이 맞히면 통과, 힌트 보고 맞힘·틀림은 다음 차수 */
+  const cellOf=e=>!e.ok?'bad':e.hints?'hn':'ok';const SYM={ok:'✓',hn:'△',bad:'✕'};const WORD={ok:'바로 맞힘',hn:'힌트 보고 맞힘',bad:'틀림'};
+  const RD=new Map();att.forEach(e=>{const r=RD.get(e.qid)||{list:[],pass:0};if(r.pass){e.rnd=0}else{r.list.push(e);e.rnd=r.list.length;if(e.ok&&!e.hints)r.pass=r.list.length}RD.set(e.qid,r)});
+  const chain=qid=>{const r=RD.get(qid);if(!r)return '<span class="rtag no">안 풂</span>';return `<span class="rch">${r.list.map(e=>`<span class="rc ${cellOf(e)}" title="${e.rnd}차 ${WORD[cellOf(e)]}">${SYM[cellOf(e)]}</span>`).join('<i>›</i>')}</span><br>${r.pass?`<span class="rtag ok">${r.pass}차 통과</span>`:`<span class="rtag red">${r.list.length+1}차 남음</span>`}`};
+  const setRows=[...new Set(att.slice().reverse().map(e=>e.iid))].map(id=>items.get(id)).filter(it=>it&&it.data&&it.data.qs).slice(0,15);
   if(!att.length){$('app').innerHTML=`<div class="panel"><h2 style="margin-top:0">아직 풀이 기록이 없어요</h2><p class="q">받은 문제 ${[...items.values()].filter(i=>i.active).length}세트 · 아이가 새 주소로 문제를 풀면 여기에 쌓여요.</p></div>`;return}
   const ok=att.filter(e=>e.ok).length;const days=new Set(att.map(e=>ymd(new Date(e.t))));
   const first=new Map();att.forEach(e=>{if(!first.has(e.qid))first.set(e.qid,e)});const fOk=[...first.values()].filter(e=>e.ok).length;
@@ -104,7 +113,11 @@ function view(){
   <div class="panel todo"><h3>아빠가 이번 주 해 줄 일</h3>${todo.length?`<ul>${todo.map(t=>`<li>${t}</li>`).join('')}</ul>`:'<p class="q">특별히 할 일이 없어요. 칭찬해 주세요!</p>'}</div>
   <h2>교재·구분별</h2><p class="q" style="margin-top:-6px">처음 풀 때 정답률이 낮은 순서예요. (누적테스트, 교재별 구분 등)</p>
   <table><tr><th>교재 › 구분</th><th class="n">받은 세트</th><th class="n">푼 세트</th><th class="n">처음 정답률</th><th style="width:18%"></th><th>상태</th></tr>
-  ${secs.map(g=>`<tr><td>${esc(g.k)}</td><td class="n">${g.sets}</td><td class="n">${g.solved.size}</td><td class="n">${pctTxt(g)}</td><td>${g.f?barH(g.fo,g.f):''}</td><td>${level(g)}</td></tr>`).join('')}</table>`;
+  ${secs.map(g=>`<tr><td>${esc(g.k)}</td><td class="n">${g.sets}</td><td class="n">${g.solved.size}</td><td class="n">${pctTxt(g)}</td><td>${g.f?barH(g.fo,g.f):''}</td><td>${level(g)}</td></tr>`).join('')}</table>
+  <h2>세트별 차수 결과</h2><p class="q" style="margin-top:-6px">최근에 푼 세트부터 · <span class="rc ok">✓</span> 바로 맞힘(통과) <span class="rc hn">△</span> 힌트 보고 맞힘 <span class="rc bad">✕</span> 틀림 · △와 ✕는 다음 차수로 넘어가요. 왼쪽부터 1차, 2차, 3차예요.</p>
+  ${setRows.length?`<div style="overflow-x:auto"><table class="rtab"><tr><th>세트</th>${[0,1,2,3].map(i=>`<th>${i?'유사 '+i:'원래'}</th>`).join('')}</tr>
+  ${setRows.map(it=>{const d=it.data,qn=d.qs.length;const pd=d.qs.filter((q,i)=>{const r=RD.get(it.id+'#'+i);return !r||!r.pass}).length;
+    return `<tr><td><div class="snip">${esc(d.qs[0].problem)}</div><span class="q">${esc(d.book?(d.book+(d.sec?' › '+d.sec:'')):(d.subject||''))}</span>${pd?'':' <span class="rtag ok">모두 통과</span>'}</td>${[0,1,2,3].map(i=>`<td>${i<qn?chain(it.id+'#'+i):''}</td>`).join('')}</tr>`}).join('')}</table></div>`:'<p class="q">아직 푼 세트가 없어요.</p>'}`;
   $('app').innerHTML=summary+`<details class="more"><summary>자세히 보기 · 정답률, 2주 그래프, 유형별 표, 최근 풀이</summary>
   <div class="kpis">
    <div class="kpi"><b>${att.length}</b><span>푼 문제 수 (전체 시도)</span></div>
@@ -127,7 +140,7 @@ function view(){
   ${wrongItems.length?`<table><tr><th>문제</th><th class="n">틀림</th><th class="n">시도</th></tr>${wrongItems.map(g=>`<tr><td><div class="snip">${esc(g.it&&g.it.data.qs?g.it.data.qs[0].problem:'(지운 문제)')}</div>${g.it&&g.it.data.book?`<span class="q">${esc(g.it.data.book)}</span>`:''}</td><td class="n bad">${g.n-g.ok}</td><td class="n">${g.n}</td></tr>`).join('')}</table>`:'<p class="q">두 번 이상 틀린 문제는 아직 없어요.</p>'}
   <h2>최근 풀이 30개</h2>
   <table><tr><th>때</th><th>문제</th><th>결과</th><th class="n">힌트</th></tr>
-  ${recent.map(e=>`<tr><td class="q" style="white-space:nowrap">${md(e.t)}</td><td><div class="snip">${esc(probText(e))}</div><span class="q">${esc(e.label||'')}${e.answer?' · 쓴 답: '+esc(e.answer):''}</span></td><td class="${e.ok?'ok':'bad'}">${e.ok?'맞음':'틀림'}</td><td class="n">${e.hints||0}</td></tr>`).join('')}</table></details>`}
+  ${recent.map(e=>`<tr><td class="q" style="white-space:nowrap">${md(e.t)}</td><td><div class="snip">${esc(probText(e))}</div><span class="q">${esc(e.label||'')}${e.answer?' · 쓴 답: '+esc(e.answer):''}</span></td><td><span class="rc ${cellOf(e)}">${SYM[cellOf(e)]}</span> <span class="q">${e.rnd?e.rnd+'차':'복습'}</span><br><span class="${cellOf(e)==='bad'?'bad':cellOf(e)==='ok'?'ok':''}" style="font-size:12px">${WORD[cellOf(e)]}</span></td><td class="n">${e.hints||0}</td></tr>`).join('')}</table></details>`}
 function vocabView(){const r=VOC.find(v=>v.kid===CUR);const name=KIDS.find(k=>k[0]===CUR)[1];
   if(!r||!r.state||!r.state.prog){$('app').innerHTML=`<div class="panel"><h2 style="margin-top:0">아직 ${name} 영단어 기록이 없어요</h2><p class="q">${name}가 새 영단어 주소로 공부를 시작하면 여기에 자동으로 쌓여요.</p></div>`;return}
   const s=r.state,meta=r.meta||{};const lvId=s.level;const p=(s.prog||{})[lvId]||Object.values(s.prog||{})[0]||{};
