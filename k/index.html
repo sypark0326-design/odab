@@ -171,7 +171,11 @@ summary{cursor:pointer;color:var(--pen);font-weight:700;min-height:36px;display:
 @media(max-width:480px){.item{grid-template-columns:64px minmax(0,1fr)}.item img{width:64px;height:64px}h1{font-size:26px}}
 .stabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 12px;padding-bottom:2px;border-bottom:1px solid var(--line)}
 .stab{background:none;border:0;border-bottom:3px solid transparent;padding:8px 12px;font-weight:700;color:var(--mut);white-space:nowrap}
-.stab.on{color:var(--ink);border-color:var(--red)}.stab b{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--red);color:#fff;font-size:12px;line-height:18px;text-align:center}
+.stab.on{color:var(--ink);border-color:var(--red)}
+.rtabs{display:flex;gap:2px;overflow-x:auto;margin:0 0 14px;padding:4px;background:var(--soft);border-radius:14px;scrollbar-width:none}.rtabs::-webkit-scrollbar{display:none}
+.rtb{flex:1 1 0;min-width:0;border:0;background:none;border-radius:10px;padding:6px 2px;min-height:44px;font-size:14px;font-weight:700;color:var(--mut);white-space:nowrap;position:relative}.rtb:last-child{flex-grow:1.5}
+.rtb.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}.rtb.zero{opacity:.45}
+.rtb b{position:absolute;top:1px;right:1px;min-width:16px;padding:0 4px;border-radius:8px;background:var(--red);color:#fff;font-size:10px;line-height:16px;text-align:center}.rtb.first b{background:var(--pen)}.stab b{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--red);color:#fff;font-size:12px;line-height:18px;text-align:center}
 .pager{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:6px 0 10px}
 .pnav{display:flex;align-items:center;justify-content:center;gap:12px;margin:12px 0;font-size:14px;color:var(--mut)}
 .srch{position:relative;margin:0 0 10px}.srch input{width:100%;padding:11px 40px 11px 38px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);font-size:16px}
@@ -466,28 +470,30 @@ const kidHome=()=>{
   let shown=books.length&&V.book&&V.book!=='all'?items2.filter(it=>it.book===V.book):items2;
   const secs=V.book&&V.book!=='all'?[...new Set(shown.map(it=>it.sec).filter(Boolean))]:[];if(V.sec&&V.sec!=='all'&&!secs.includes(V.sec))V.sec='all';
   if(secs.length&&V.sec&&V.sec!=='all')shown=shown.filter(it=>it.sec===V.sec);
-  if(V.only==='todo')shown=shown.filter(needsWork);
+  shown=shown.filter(TF);
   {const so=K.sort||'new',wn=it=>pendQs(it).length,td=it=>newQs(it).length?1:0,nw=(a,b)=>(b.created||0)-(a.created||0);
    const ko=(a,b)=>String(a||'').localeCompare(String(b||''),'ko',{numeric:true});
    shown=shown.slice().sort(so==='old'?(a,b)=>-nw(a,b):so==='cat'?(a,b)=>ko(a.book||'힣',b.book||'힣')||ko(a.sec||'힣',b.sec||'힣')||nw(a,b):so==='wrong'?(a,b)=>wn(b)-wn(a)||td(b)-td(a)||nw(a,b):nw)}
   const PS=K.ps===20?20:10,pages=Math.max(1,Math.ceil(shown.length/PS));V.page=Math.min(Math.max(1,V.page||1),pages);
   const pageList=shown.slice((V.page-1)*PS,V.page*PS);
-  const bookNav=books.length?`<div class="chips" style="margin-bottom:14px"><button class="chip${!V.book||V.book==='all'?' on':''}" data-book="all">전체 교재</button>${books.map(b=>{const n=items2.filter(it=>it.book===b&&needsWork(it)).length;return `<button class="chip${V.book===b?' on':''}" data-book="${esc(b)}">${esc(b)}${n?` · ${n}`:''}</button>`}).join('')}</div>${secs.length?`<div class="chips" style="margin:-6px 0 14px"><button class="chip${!V.sec||V.sec==='all'?' on':''}" data-sec="all">전체 구분</button>${secs.map(x=>{const n=items2.filter(it=>it.book===V.book&&it.sec===x&&needsWork(it)).length;return `<button class="chip${V.sec===x?' on':''}" data-sec="${esc(x)}">${esc(x)}${n?` · ${n}`:''}</button>`}).join('')}</div>`:''}`:'';
+  const bookNav=books.length?`<div class="chips" style="margin-bottom:14px"><button class="chip${!V.book||V.book==='all'?' on':''}" data-book="all">전체 교재</button>${books.map(b=>{const n=items2.filter(it=>it.book===b&&TF(it)).length;return `<button class="chip${V.book===b?' on':''}" data-book="${esc(b)}">${esc(b)}${n?` · ${n}`:''}</button>`}).join('')}</div>${secs.length?`<div class="chips" style="margin:-6px 0 14px"><button class="chip${!V.sec||V.sec==='all'?' on':''}" data-sec="all">전체 구분</button>${secs.map(x=>{const n=items2.filter(it=>it.book===V.book&&it.sec===x&&TF(it)).length;return `<button class="chip${V.sec===x?' on':''}" data-sec="${esc(x)}">${esc(x)}${n?` · ${n}`:''}</button>`}).join('')}</div>`:''}`:'';
   const card=it=>{const nw=newQs(it).length,pd=pendQs(it).length,nr=nextRound(it),n=it.qs.length;const tried=n-nw;
     const dot=i=>{if(passedAt(it.id,i))return 'ok';const r=roundsOf(it.id,i);return r.length?cellOf(r[r.length-1]):''};
     const stat=!tried?'<span class="tag red">새 문제</span>':pd?`<span class="tag red">${nr}차 풀 차례 · ${roundSet(it).length}문제</span>`:nw?'<span class="tag">이어 풀기</span>':`<span class="tag ok">모두 통과</span>`;
     return `<div class="kitem"><div class="snip">${it.book?`<span class="tag pen">${esc(it.book)}${it.sec?' › '+esc(it.sec):''}</span>`:`<span class="tag pen">${esc(it.subject)}</span>`}${stat}<span class="q">${it.created?md(it.created)+' 받음':''}</span><br>${esc(it.qs[0]?it.qs[0].problem:'')}</div>
     <div><div class="dots" title="초록 = 통과, 노랑 = 힌트 보고 맞힘, 빨강 = 틀림">${it.qs.map((q,i)=>`<i class="${dot(i)}"></i>`).join('')}</div>
-    <div class="row" style="margin-top:8px">${nw?`<button class="btn sm pri" data-solve="${esc(it.id)}">${tried?'이어 풀기':'풀기'}</button>`:pd?roundBtn(it,' sm'):`<button class="btn sm" data-solve="${esc(it.id)}">처음부터 다시 풀기</button>`}${hasHist(it)?`<button class="btn sm" data-review="${esc(it.id)}">기록 보기</button>`:''}</div></div></div>`};
+    <div class="row" style="margin-top:8px">${V.kv!=='todo'&&pd?roundBtn(it,' sm'):nw?`<button class="btn sm pri" data-solve="${esc(it.id)}">${tried?'이어 풀기':'풀기'}</button>`:pd?roundBtn(it,' sm'):`<button class="btn sm" data-solve="${esc(it.id)}">처음부터 다시 풀기</button>`}${hasHist(it)?`<button class="btn sm" data-review="${esc(it.id)}">기록 보기</button>`:''}</div></div></div>`};
   const groups=books.length&&(!V.book||V.book==='all')?books.map(b=>({b,list:pageList.filter(it=>it.book===b)})).concat(pageList.some(it=>!it.book)?[{b:'기타',list:pageList.filter(it=>!it.book)}]:[]).filter(g=>g.list.length):[{b:'',list:pageList}];
   const srch=`<div class="srch"><input id="ksearch" type="search" placeholder="문제 찾기 (문제 번호, 낱말, 교재, 구분)" value="${esc(V.q||'')}" autocomplete="off" enterkeyhint="search">${V.q?'<button id="kqx" aria-label="검색 지우기">✕</button>':''}</div>${V.q?`<p class="q" style="margin:-4px 0 8px">"${esc(V.q)}" 검색 결과 ${shown.length}세트</p>`:''}`;
-  const pager=`<div class="pager"><div class="chips"><button class="chip${V.only!=='todo'?' on':''}" data-only="all">모두</button><button class="chip${V.only==='todo'?' on':''}" data-only="todo">풀 것만</button></div>
+  const pager=`<div class="pager">
     <div class="chips">${[['new','최신순'],['old','오래된순'],['cat','교재·구분순'],['wrong','다시 풀 것 먼저']].map(([k,l])=>`<button class="chip${(K.sort||'new')===k?' on':''}" data-ksort="${k}">${l}</button>`).join('')}</div>
     <div class="chips"><button class="chip${PS===10?' on':''}" data-ps="10">10개씩</button><button class="chip${PS===20?' on':''}" data-ps="20">20개씩</button></div></div>`;
   const pnav=pages>1?`<div class="pnav"><button class="btn sm" data-pg="${V.page-1}" ${V.page<=1?'disabled':''}>‹ 이전</button><span>${V.page} / ${pages} 쪽 · ${shown.length}세트</span><button class="btn sm" data-pg="${V.page+1}" ${V.page>=pages?'disabled':''}>다음 ›</button></div>`:'';
-  const todoN=items2.filter(it=>needsWork(it)).length;
+  const todoN=items2.filter(it=>TF(it)).length;
   const pend=(K.q||[]).length;const stBar=SYNC==='off'||pend>1?`<p class="err" style="margin:0 0 12px">인터넷이 끊겨 기록 ${pend}개를 아직 못 보냈어요. 연결되면 자동으로 보내요.</p>`:`<p class="q" style="margin:-4px 0 12px">✓ 기록은 아빠 화면에도 저장돼요 · ${Object.keys(K.prog).length}문제 풀이 기록</p>`;
-  return kidNav()+bookNav+stBar+`<div class="panel"><h2>${todoN?`풀 문제가 ${todoN}세트 있어요`:'모두 풀었어요!'}</h2><p class="q">한 세트는 원래 틀린 문제와 비슷한 유형 문제들이에요. 막히면 힌트를 한 단계씩 열어 보세요.</p><p class="q" style="margin:6px 0 0">힌트 없이 맞히면 <b style="color:var(--ok)">통과</b>! 힌트를 봤거나 틀린 문제는 <b>2차, 3차</b>로 넘어가서 다시 풀어요.</p></div>
+  return kidNav()+bookNav+stBar+`${(()=>{const m=/^r(\d)$/.exec(V.kv||'');if(!m)return `<div class="panel"><h2>${todoN?`처음 풀 문제가 ${todoN}세트 있어요`:'처음 풀 문제를 모두 풀었어요!'}</h2><p class="q">한 세트는 원래 틀린 문제와 비슷한 유형 문제들이에요. 막히면 힌트를 한 단계씩 열어 보세요.</p><p class="q" style="margin:6px 0 0">힌트 없이 맞히면 <b style="color:var(--ok)">통과</b>! 힌트를 봤거나 틀린 문제는 <b>2차</b> 탭으로 넘어가요.</p></div>`;
+    const n=+m[1],qn_=items2.filter(TF).reduce((a,it)=>a+roundSet(it).length,0);
+    return `<div class="panel"><h2>${todoN?`${n}차${n>=5?' 이상':''}: ${todoN}세트 · ${qn_}문제`:`${n}차${n>=5?' 이상':''}에 풀 문제가 없어요`}</h2><p class="q">${n-1}차에서 힌트를 봤거나 틀린 문제만 다시 풀어요. 힌트 없이 맞히면 통과, 아니면 ${n+1}차${n>=5?'':' 탭'}으로 넘어가요.</p></div>`})()}
   ${rt?(V.showRes?`<div class="panel"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">오늘 푼 결과</h2><button class="btn sm" id="restog">접기 ▲</button></div><div class="sol ptext" style="margin-top:10px">${esc(rt)}</div><p class="q" style="margin:8px 0 0">✓ 푼 기록은 아빠에게 자동으로 전달돼요.</p><div class="acts"><button class="btn sm" id="copyres">결과 복사하기</button></div><textarea id="resbox" readonly hidden></textarea></div>`:`<div class="acts" style="margin:0 0 12px"><button class="btn sm" id="restog">📋 오늘 푼 결과 보기 ▼</button></div>`):''}
   ${srch}${pager}${pnav}
   ${groups.length?groups.map(g=>`${g.b?`<h3>${esc(g.b)} <span class="q">${g.list.length}세트</span></h3>`:''}<div class="list">${g.list.map(card).join('')}</div>`).join(''):'<div class="panel"><p class="q">여기에 보여 줄 문제가 없어요.</p></div>'}
@@ -533,12 +539,18 @@ const subjList=()=>[...new Set(allItems().map(it=>it.subject).filter(Boolean))];
 const subjItems=()=>{const ss=subjList();if(!V.subj||V.subj==='all'||!ss.includes(V.subj))return allItems();return allItems().filter(it=>it.subject===V.subj)};
 const subjNav=()=>{const ss=subjList();if(ss.length<2)return '';return `<div class="stabs">${['all'].concat(ss).map(x=>{const list=x==='all'?allItems():allItems().filter(it=>it.subject===x);const n=list.filter(it=>needsWork(it)).length;
   return `<button class="stab${(V.subj||'all')===x?' on':''}" data-subj="${esc(x)}">${x==='all'?'전체':esc(x)}${n?` <b>${n}</b>`:''}</button>`}).join('')}</div>`};
-const kidNav=()=>subjNav()+`<div class="chips" style="margin-bottom:14px"><button class="chip${V.kv==='todo'?' on':''}" data-kv="todo">풀 문제</button><button class="chip${V.kv==='review'?' on':''}" data-kv="review">복습 · 기록</button></div>`;
+const RTABS=[['todo','풀 문제'],['r2','2차'],['r3','3차'],['r4','4차'],['r5','5차'],['review','복습·기록']];
+const tabFilter=k=>{if(k==='todo')return it=>newQs(it).length>0;const m=/^r(\d)$/.exec(k||'');if(m){const n=+m[1];return it=>{const r=nextRound(it);return n>=5?r>=5:r===n}}return ()=>true};
+const TF=it=>tabFilter(V.kv)(it);
+const kidNav=()=>{const list=subjItems();return subjNav()+`<div class="rtabs" role="tablist">${RTABS.map(([k,l])=>{const n=k==='review'?0:list.filter(tabFilter(k)).length;
+  return `<button class="rtb${V.kv===k?' on':''}${k==='todo'?' first':''}${k!=='review'&&k!=='todo'&&!n?' zero':''}" role="tab" aria-selected="${V.kv===k}" data-kv="${k}">${l}${n?`<b>${n}</b>`:''}</button>`}).join('')}</div>`};
 const reviewHome=()=>{const items=subjItems();
   const freq=items.map(it=>({it,w:wrongCount(it)})).filter(x=>x.w>=2).sort((a,b)=>b.w-a.w);
   const byDay={};items.forEach(it=>it.qs.forEach((q,qi)=>H_(it.id,qi).forEach(h=>{if(h.d)(byDay[h.d]=byDay[h.d]||[]).push({it,q,qi,h})})));
   const days=Object.keys(byDay).sort().reverse();
-  return `<div class="panel"><h2>여러 번 틀린 유형</h2><p class="q">같은 유형(한 세트)에서 두 번 이상 틀린 것들이에요. 많이 틀린 순서로 보여요.</p>
+  const passed=items.filter(it=>!newQs(it).length&&!pendQs(it).length);
+  return `<div class="panel"><h2>모두 통과한 세트 <span class="q">${passed.length}세트</span></h2>${passed.length?`<div class="list">${passed.map(it=>{const mx=Math.max(...it.qs.map((q,i)=>passedAt(it.id,i)));return `<div class="kitem"><div class="snip"><span class="tag pen">${esc(it.book?it.book+(it.sec?' › '+it.sec:''):it.subject)}</span><span class="tag ok">${mx===1?'1차에 모두 통과':mx+'차까지 풀어 통과'}</span><br>${esc(it.qs[0].problem)}</div><div class="row"><button class="btn sm" data-review="${esc(it.id)}">기록 보기</button></div></div>`}).join('')}</div>`:'<p class="q">아직 모두 통과한 세트가 없어요.</p>'}</div>
+  <div class="panel"><h2>여러 번 틀린 유형</h2><p class="q">같은 유형(한 세트)에서 두 번 이상 틀린 것들이에요. 많이 틀린 순서로 보여요.</p>
   ${freq.length?`<div class="list">${freq.map(({it,w})=>`<div class="kitem"><div class="snip"><span class="tag pen">${esc(it.subject)}</span><span class="tag red">${w}번 틀림</span><br>${esc(it.concept||it.qs[0].problem)}</div>
     <div class="row"><button class="btn sm" data-review="${esc(it.id)}">기록 보기</button>${roundBtn(it,' sm')}</div></div>`).join('')}</div>`:'<p class="q">아직 두 번 이상 틀린 유형이 없어요.</p>'}</div>
   <div class="panel"><h2>날짜별 풀이 기록</h2>
@@ -650,7 +662,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   if(t.id==='psgretry'){const it=S&&findItem(S.iid);const p=it&&PASS[it.pid];if(p){p.err=false;loadPass(p);render()}return}
   if(t.id==='zoomx'){const z=$('zoomlay');if(z)z.remove();return}
   if(t.id==='kqx'){V.q='';V.page=1;render();return}
-  if(d.kv){V.kv=d.kv;render();return}
+  if(d.kv){V.kv=d.kv;V.page=1;render();window.scrollTo(0,0);return}
   if(d.subj!==undefined){V.subj=d.subj;V.book='all';V.sec='all';V.page=1;render();window.scrollTo(0,0);return}
   if(d.ps){K.ps=+d.ps;saveK();V.page=1;render();return}
   if(d.ksort){K.sort=d.ksort;saveK();V.page=1;render();return}
